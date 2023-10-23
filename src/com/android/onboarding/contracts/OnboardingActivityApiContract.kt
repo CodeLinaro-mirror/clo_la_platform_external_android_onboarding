@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.activity.result.contract.ActivityResultContract
 import com.android.onboarding.contracts.ContractResult.Failure
+import com.android.onboarding.contracts.annotations.InternalOnboardingApi
 import com.android.onboarding.nodes.AndroidOnboardingGraphLog
 import com.android.onboarding.nodes.EXTRA_ONBOARDING_NODE_ID
 import com.android.onboarding.nodes.OnboardingGraphLog
@@ -91,13 +92,9 @@ abstract class OnboardingActivityApiContract<I, O> : ActivityResultContract<I, O
   }
 
   private fun intentToIntentData(intent: Intent): OnboardingGraphLog.OnboardingEvent.IntentData {
-    val extras = mutableMapOf<String, Any?>()
-
-    intent.extras?.let {
-      for (s in it.keySet()) {
-        extras[s] = it.get(s)
+    val extras = buildMap<String, Any?> {
+        intent.extras?.let { for (key in it.keySet()) put(key, it.get(key)) }
       }
-    }
 
     return OnboardingGraphLog.OnboardingEvent.IntentData(intent.action, extras)
   }
@@ -129,7 +126,7 @@ abstract class OnboardingActivityApiContract<I, O> : ActivityResultContract<I, O
    *
    * <p>When parsing fails, the failure will be recorded so that it can be fixed.
    */
-  fun validate(activity: Activity, intent: Intent) {
+  fun validate(activity: Activity, intent: Intent = activity.intent) {
     try {
       AndroidOnboardingGraphLog.log(
         ActivityNodeValidating(activity.nodeId, this.javaClass.name, intentToIntentData(intent))
@@ -183,6 +180,7 @@ abstract class OnboardingActivityApiContract<I, O> : ActivityResultContract<I, O
     return intent
   }
 
+  @OptIn(InternalOnboardingApi::class)
   final override fun parseResult(resultCode: Int, intent: Intent?): O {
     // Injection point when control has returned to the current activity
 
