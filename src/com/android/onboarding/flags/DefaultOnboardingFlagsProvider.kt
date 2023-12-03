@@ -11,8 +11,19 @@ class DefaultOnboardingFlagsProvider : OnboardingFlagsProvider {
     get() =
       SystemProperties.getBoolean("$SYSTEM_PROPERTY_NAMESPACE.$FEATURE_NODE_LOGGING_ENABLED", false)
 
+  override val isUiLoggingEnabled: Boolean
+    get() =
+      SystemProperties.getBoolean("$SYSTEM_PROPERTY_NAMESPACE.$FEATURE_UI_LOGGING_ENABLED", false)
+
   override val isDebug: Boolean
     get() = SystemProperties.getBoolean("$SYSTEM_PROPERTY_NAMESPACE.$FEATURE_DEBUG_ENABLED", false)
+
+  override val shouldVisualiseNodeTransitionsInLogcat: Boolean
+    get() =
+      SystemProperties.getBoolean(
+        "$SYSTEM_PROPERTY_NAMESPACE.$FEATURE_VISUALISE_TRANSITIONS",
+        false
+      ) || isDebug
 
   companion object {
     // The key length has to be less that 31 characters (<18 if excluding namespace)
@@ -20,5 +31,7 @@ class DefaultOnboardingFlagsProvider : OnboardingFlagsProvider {
     private const val FEATURE_CONTRACT_ENABLED = "contract"
     private const val FEATURE_NODE_LOGGING_ENABLED = "node_logging"
     private const val FEATURE_DEBUG_ENABLED = "debug"
+    private const val FEATURE_UI_LOGGING_ENABLED = "ui_logging"
+    private const val FEATURE_VISUALISE_TRANSITIONS = "vis_transitions"
   }
 }
