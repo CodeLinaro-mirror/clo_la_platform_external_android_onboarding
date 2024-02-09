@@ -3,7 +3,12 @@ package com.android.onboarding.contracts
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.util.Log
+import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContract
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import com.android.onboarding.contracts.ContractResult.Failure
 import com.android.onboarding.contracts.annotations.InternalOnboardingApi
 import com.android.onboarding.nodes.AndroidOnboardingGraphLog
@@ -32,12 +37,14 @@ import java.util.UUID
 abstract class OnboardingActivityApiContract<I, O> : ActivityResultContract<I, O>() {
 
   /**
-   * The ID to be used for the node started by this contract.
+   * Create a new ID to be used for the node started by this contract.
    *
    * <p>This is only used when starting a contract - it is not used when extracting arguments during
    * the execution of a contract. In that case, the ID is extracted from the activity intent.
    */
-  private val outgoingId by lazy { UUID.randomUUID().leastSignificantBits }
+  private fun newOutgoingId(): Long {
+    return UUID.randomUUID().leastSignificantBits
+  }
 
   /**
    * Creates an {@link Intent} for this contract containing the given argument.
@@ -75,6 +82,8 @@ abstract class OnboardingActivityApiContract<I, O> : ActivityResultContract<I, O
    */
   protected open fun performGetSynchronousResult(context: Context, args: I): SynchronousResult<O>? =
     null
+
+  private var forResultOutGoingId: Long = UNKNOWN_NODE
 
   /** Extracts an argument passed into the current activity using the contract. */
   fun extractArgument(intent: Intent): I {
@@ -119,17 +128,93 @@ abstract class OnboardingActivityApiContract<I, O> : ActivityResultContract<I, O
     activity.setResult(contractResult.resultCode, intent)
   }
 
+  class OnboardingLifecycleObserver<I, O>(
+    private var activity: Activity?,
+    private val contract: OnboardingActivityApiContract<I, O>
+  ) : LifecycleEventObserver {
+
+    private var isFinishLogged = false
+
+    private fun maybeLogFinish() {
+      if (!isFinishLogged && activity?.isFinishing == true) {
+        isFinishLogged = true
+        AndroidOnboardingGraphLog.log(
+          OnboardingGraphLog.OnboardingEvent.ActivityNodeFinished(
+            activity?.nodeId ?: UNKNOWN_NODE,
+            contract.javaClass,
+          )
+        )
+      }
+    }
+
+    override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
+      when (event) {
+        Lifecycle.Event.ON_STOP,
+        Lifecycle.Event.ON_PAUSE -> maybeLogFinish()
+        Lifecycle.Event.ON_DESTROY -> {
+          maybeLogFinish()
+          activity?.nodeId?.let { waitingForResumeActivity.remove(it) }
+          // Clear the activity reference to avoid memory leak.
+          activity = null
+        }
+        Lifecycle.Event.ON_CREATE,
+        Lifecycle.Event.ON_START,
+        Lifecycle.Event.ON_RESUME -> {
+          val waitingForResume = waitingForResumeActivity.contains(activity?.nodeId)
+          if (waitingForResume) {
+            val nodeId = activity?.nodeId ?: UNKNOWN_NODE
+            val sourceNodeId = waitingForResumeActivity[activity?.nodeId] ?: UNKNOWN_NODE
+            AndroidOnboardingGraphLog.log(
+              OnboardingGraphLog.OnboardingEvent.ActivityNodeResumedAfterLaunch(
+                sourceNodeId,
+                nodeId,
+                contract.javaClass,
+              )
+            )
+            waitingForResumeActivity.remove(nodeId)
+          }
+        }
+        Lifecycle.Event.ON_ANY -> {}
+      }
+    }
+  }
+
   /**
    * Validate that the intent can be parsed into an argument.
    *
    * <p>When parsing fails, the failure will be recorded so that it can be fixed.
+   *
+   * @param activity the current activity context
+   * @param intent the [Intent] to validate (defaults to the activity's current intent)
+   * @return `true` if the intent is valid, `false` otherwise
    */
   @CanIgnoreReturnValue
-  fun validate(activity: Activity, intent: Intent = activity.intent): Boolean {
+  fun validate(activity: ComponentActivity, intent: Intent = activity.intent): Boolean {
+    return validate(activity, activity.lifecycle, intent)
+  }
+
+  /**
+   * Validate that the intent can be parsed into an argument.
+   *
+   * <p>When parsing fails, the failure will be recorded so that it can be fixed.
+   *
+   * @param activity the current activity context
+   * @param lifecycle the lifecycle of the activity, used for logging purposes
+   * @param intent the [Intent] to validate (defaults to the activity's current intent)
+   * @return `true` if the intent is valid, `false` otherwise
+   */
+  @CanIgnoreReturnValue
+  fun validate(
+    activity: Activity,
+    lifecycle: Lifecycle?,
+    intent: Intent = activity.intent
+  ): Boolean {
     try {
       AndroidOnboardingGraphLog.log(
         ActivityNodeValidating(activity.nodeId, this.javaClass, intentToIntentData(intent))
       )
+
+      lifecycle?.addObserver(OnboardingLifecycleObserver(activity, this))
 
       val unused = extractArgument(intent)
       return true
@@ -155,7 +240,10 @@ abstract class OnboardingActivityApiContract<I, O> : ActivityResultContract<I, O
     // Injection point when we are passing control out of the current activity without expecting a
     // result
     val intent = performCreateIntent(context, input)
+    val outgoingId = newOutgoingId()
     intent.putExtra(EXTRA_ONBOARDING_NODE_ID, outgoingId)
+    // Track for resume event for activity node id.
+    waitingForResumeActivity.put(extractNodeId(context), outgoingId)
 
     AndroidOnboardingGraphLog.log(
       ActivityNodeExecutedDirectly(extractNodeId(context), outgoingId, this.javaClass, input)
@@ -167,12 +255,32 @@ abstract class OnboardingActivityApiContract<I, O> : ActivityResultContract<I, O
   final override fun createIntent(context: Context, input: I): Intent {
     // Injection point when we are passing control out of the current activity
     val intent = performCreateIntent(context, input)
-    intent.putExtra(EXTRA_ONBOARDING_NODE_ID, outgoingId)
+
+    // We should assume forResultOutGoingId is already set because, in
+    // actityResultRegistry.onLaunch, getSynchronousResult is always called first. Then createIntent
+    // may be called afterwards.
+    // We should expect a outgoingId created in getSynchronousResult and store it in
+    // forResultOutGoingId.
+    // https://source.corp.google.com/h/googleplex-android/platform/frameworks/support/+/androidx-platform-dev:activity/activity/src/main/java/androidx/activity/ComponentActivity.kt
+    if (forResultOutGoingId != UNKNOWN_NODE) {
+      intent.putExtra(EXTRA_ONBOARDING_NODE_ID, forResultOutGoingId)
+    } else {
+      // getSynchronousResult is not called. This may be not called from
+      // actityResultRegistry.onLaunch. We will use the outgoing which was just created in
+      // performCreateIntent.
+      forResultOutGoingId = intent.getLongExtra(EXTRA_ONBOARDING_NODE_ID, UNKNOWN_NODE)
+      Log.w("OnboardingApiContract", "getSynchronousResult was not called when creating intent.")
+    }
 
     AndroidOnboardingGraphLog.log(
-      ActivityNodeExecutedForResult(extractNodeId(context), outgoingId, this.javaClass, input)
+      ActivityNodeExecutedForResult(
+        extractNodeId(context),
+        forResultOutGoingId,
+        this.javaClass,
+        input
+      )
     )
-
+    forResultOutGoingId = UNKNOWN_NODE
     return intent
   }
 
@@ -198,8 +306,10 @@ abstract class OnboardingActivityApiContract<I, O> : ActivityResultContract<I, O
 
     val thisNodeId = extractNodeId(context)
 
+    forResultOutGoingId = newOutgoingId()
+
     AndroidOnboardingGraphLog.log(
-      ActivityNodeStartExecuteSynchronously(thisNodeId, outgoingId, this.javaClass, input)
+      ActivityNodeStartExecuteSynchronously(thisNodeId, forResultOutGoingId, this.javaClass, input)
     )
 
     val result = performGetSynchronousResult(context, input)
@@ -207,7 +317,7 @@ abstract class OnboardingActivityApiContract<I, O> : ActivityResultContract<I, O
       // Injection point when the synchronous result was used and the activity was skipped
 
       AndroidOnboardingGraphLog.log(
-        ActivityNodeExecutedSynchronously(outgoingId, this.javaClass, result.value)
+        ActivityNodeExecutedSynchronously(forResultOutGoingId, this.javaClass, result.value)
       )
     }
 
@@ -216,6 +326,9 @@ abstract class OnboardingActivityApiContract<I, O> : ActivityResultContract<I, O
 
   companion object {
     const val UNKNOWN_NODE = -1L
+
+    // nodeId to outgoingId
+    private val waitingForResumeActivity: MutableMap<Long, Long> = mutableMapOf()
   }
 }
 
