@@ -7,14 +7,19 @@ import android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK
 import android.content.Intent.FLAG_ACTIVITY_NEW_TASK
 import android.graphics.Bitmap
 import android.os.Build
+import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.services.storage.TestStorage
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import com.android.onboarding.bedsteadonboarding.annotations.OnboardingNodeScreenshot
 import com.android.onboarding.bedsteadonboarding.annotations.TestNodes
 import com.android.onboarding.bedsteadonboarding.contractutils.ContractExecutionEligibilityChecker
 import com.android.onboarding.bedsteadonboarding.contractutils.ContractUtils
 import com.android.onboarding.bedsteadonboarding.data.NodeData
 import com.android.onboarding.bedsteadonboarding.data.OnboardingNodeMetadata
+import com.android.onboarding.bedsteadonboarding.fakes.FakeActivityNode
 import com.android.onboarding.bedsteadonboarding.logcat.LogcatReader
 import com.android.onboarding.bedsteadonboarding.providers.ConfigProviderUtil
 import com.android.onboarding.bedsteadonboarding.providers.ConfigProviderUtil.TEST_NODE_CLASS_COLUMN
@@ -31,6 +36,7 @@ import com.android.onboarding.nodes.OnboardingGraphLog
 import java.lang.AssertionError
 import java.lang.IllegalArgumentException
 import java.lang.IllegalStateException
+import java.time.Duration
 import java.time.Instant
 import kotlin.reflect.KClass
 import org.junit.rules.TestRule
@@ -38,14 +44,17 @@ import org.junit.runner.Description
 import org.junit.runners.model.Statement
 /**
  * TestRule to run before and after each test run. It will store all the test node related configs
- * like which nodes are allowed to execute.
+ * such as which nodes are allowed to execute.
  */
 class OnboardingTestsRule : TestRule {
+
+  val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
 
   private val instrumentationContext = InstrumentationRegistry.getInstrumentation().context
   private val testStorage = TestStorage()
 
   private lateinit var logcatReader: LogcatReader
+  private lateinit var testNodesConfiguration: TestNodesConfiguration
 
   // Initial/ Source node of the graph. In a test multiple nodes could be launched or even a single
   // node could be launched multiple times using [OnboardingTestRule#launch] call. Each such call
@@ -71,10 +80,10 @@ class OnboardingTestsRule : TestRule {
     return object : Statement() {
       override fun evaluate() {
         currentTestName = description.methodName
-        // Extract test configuration from all the annotations applied to the test.
-        val testNodesConfiguration = extractTestNodesConfiguration(description)
-
         try {
+          // Extract test configuration from all the annotations applied to the test.
+          testNodesConfiguration = extractTestNodesConfiguration(description)
+
           // Start Reading OnboardingEvents Logs.
           logcatReader = LogcatReader(filterTag = ONBOARDING_EVENT_LOG_TAG).apply { start() }
 
@@ -100,6 +109,19 @@ class OnboardingTestsRule : TestRule {
         }
       }
     }
+  }
+
+  /** Creates a fake activity node from given node contract [nodeToFake]. */
+  fun <I, O> fake(
+    nodeToFake: KClass<out OnboardingActivityApiContract<I, O>>
+  ): FakeActivityNode<I, O> {
+    val appsStoringFakeNodeConfig = testNodesConfiguration.appsStoringTestConfig.toMutableSet()
+    appsStoringFakeNodeConfig.add(extractNodeDataAndItsAppPackage(nodeToFake).second)
+    return FakeActivityNode(
+      appsStoringFakeNodeConfig = appsStoringFakeNodeConfig.toSet(),
+      activityNode = nodeToFake,
+      context = instrumentationContext,
+    )
   }
 
   /**
@@ -166,6 +188,7 @@ class OnboardingTestsRule : TestRule {
 
   /** Captures the current UI on the device and saves it to the test output file. */
   fun takeScreenshot() {
+    Log.i(TAG, "Taking screenshot of node $nameOfNodeToTakeScreenshot")
     hasTakenScreenshot = true
 
     val screenshot = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
@@ -301,6 +324,7 @@ class OnboardingTestsRule : TestRule {
       // [TrampolineActivity], so the graph is broken, i.e. we can't know what is the nodeId of the
       // [activityContract]. So as a workaround we set the nodeId in the [Intent] here itself.
       startNodeIdOfGraph = nodeIntent.nodeId
+      Log.i(TAG, "Activity will be launched with nodeId $startNodeIdOfGraph")
       nodeIntent.putExtra(EXTRA_ONBOARDING_NODE_ID, startNodeIdOfGraph)
       return nodeIntent
     } else {
@@ -362,6 +386,36 @@ class OnboardingTestsRule : TestRule {
     }
     return false
   }
+
+  /**
+   * Checks if the activity launched has been validated using the correct contract with which it was
+   * launched. If not it will throw an error. Note that it will also throw an error if the activity
+   * was validated twice once using correct and another time using incorrect correct.
+   */
+  internal fun throwErrorIfActivityNotValidatedUsingCorrectContract(
+    onboardingEvents: Set<OnboardingGraphLog.OnboardingEvent>,
+    contractIdentifierOfInterest: String,
+  ) {
+    val invalidEvent =
+      onboardingEvents.find {
+        isInvalidActivityNodeValidatingEvent(it, contractIdentifierOfInterest, startNodeIdOfGraph)
+      }
+    if (invalidEvent != null) {
+      error(
+        "Please use the correct contract to validate the launched activity. Invalid event is $invalidEvent"
+      )
+    }
+  }
+
+  private fun isInvalidActivityNodeValidatingEvent(
+    event: OnboardingGraphLog.OnboardingEvent,
+    expectedContractIdentifier: String,
+    activityNodeId: Long,
+  ) =
+    event.nodeId == activityNodeId &&
+      event is OnboardingGraphLog.OnboardingEvent.ActivityNodeValidating &&
+      ContractUtils.getContractIdentifier(event.nodeComponent, event.nodeName) !=
+        expectedContractIdentifier
 
   /** Returns if the calling function is executed on robolectric. */
   private fun requireRobolectric() = "robolectric" == Build.FINGERPRINT
@@ -460,7 +514,7 @@ class OnboardingTestsRule : TestRule {
     val appsStoringTestConfig = mutableSetOf<String>(instrumentationContext.packageName)
 
     for (node in testNodes.nodes) {
-      extractAllowedNodeAndItsAppPackage(node.contract).apply {
+      extractNodeDataAndItsAppPackage(node.contract).apply {
         allowedNodes.add(first)
         appsStoringTestConfig.add(second)
       }
@@ -481,7 +535,7 @@ class OnboardingTestsRule : TestRule {
     var allowedNode: NodeData
     val appsStoringTestConfig = mutableSetOf(instrumentationContext.packageName)
 
-    extractAllowedNodeAndItsAppPackage(onboardingNodeScreenshot.node.contract).apply {
+    extractNodeDataAndItsAppPackage(onboardingNodeScreenshot.node.contract).apply {
       allowedNode = first
       appsStoringTestConfig.add(second)
     }
@@ -496,6 +550,7 @@ class OnboardingTestsRule : TestRule {
           OnboardingNode.UiType.EDUCATION,
           OnboardingNode.UiType.INPUT,
           OnboardingNode.UiType.LOADING,
+          OnboardingNode.UiType.ERROR,
           OnboardingNode.UiType.OTHER -> {
             nameOfNodeToTakeScreenshot = annotation.name
             componentOfNodeToTakeScreenshot = annotation.component
@@ -515,7 +570,7 @@ class OnboardingTestsRule : TestRule {
    * Given a node's contract class, returns its [NodeData] representation and the package name of
    * the app to which it belongs.
    */
-  private fun extractAllowedNodeAndItsAppPackage(nodeContract: KClass<*>): Pair<NodeData, String> {
+  internal fun extractNodeDataAndItsAppPackage(nodeContract: KClass<*>): Pair<NodeData, String> {
     for (annotation in nodeContract.annotations) {
       if (annotation is OnboardingNode) {
         val onboardingNodeMetadata = getOnboardingNodeMetadata(annotation)
@@ -614,10 +669,22 @@ class OnboardingTestsRule : TestRule {
   private fun waitForActivityLaunch(activityContract: OnboardingActivityApiContract<*, *>) {
     if (!requireRobolectric()) {
       val contractIdentifier = ContractUtils.getContractIdentifier(activityContract::class.java)
+      val contractPackageName = extractNodeDataAndItsAppPackage(activityContract::class).second
       while (true) {
-        val graph = OnboardingGraph(getOnboardingEvents())
-        if (hasActivityNodeStarted(contractIdentifier, graph)) return
-        Thread.sleep(100)
+        val onboardingEvents = getOnboardingEvents()
+        throwErrorIfActivityNotValidatedUsingCorrectContract(onboardingEvents, contractIdentifier)
+        val graph = OnboardingGraph(onboardingEvents)
+        if (hasActivityNodeStarted(contractIdentifier, graph)) {
+          // Pause the test for up to 60 seconds, waiting for a top-level UI element (depth 0) from
+          // the package specified by [contractPackageName] to appear on the screen.
+          device.wait(
+            Until.hasObject(By.pkg(contractPackageName).depth(0)),
+            Duration.ofSeconds(60).toMillis(),
+          )
+          Thread.sleep(1000) // Wait an additional second in case UI automator is flaky.
+          return
+        }
+        Thread.sleep(100) // Check every 100 milliseconds.
       }
     }
   }
@@ -639,6 +706,7 @@ class OnboardingTestsRule : TestRule {
   )
 
   companion object {
+    const val TAG = "OnboardingTestsRule"
     const val ONBOARDING_EVENT_LOG_TAG = "ZZOnboardingGraph"
     const val EXTRA_NODE_START_INTENT_KEY =
       "com.android.onboarding.bedsteadonboarding.activities.extra.NODE_START_INTENT"
