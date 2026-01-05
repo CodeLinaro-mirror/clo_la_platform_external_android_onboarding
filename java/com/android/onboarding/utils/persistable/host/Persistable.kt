@@ -5,15 +5,20 @@ import android.os.PersistableBundle
 import com.android.onboarding.encoding.Encoder
 import unsupported
 
-// LINT.IfChange
+
 /** Interface used to indicate an object can be represented as a [PersistableBundle]. */
 fun interface Persistable {
   /** Returns a [PersistableBundle] representing this object. */
   fun toPersistableBundle(): PersistableBundle
 
-  companion object : PersistableSerializer<Persistable> {
+  companion object : PersistableSerializer<Persistable>, PersistableDeserializer<Persistable> {
     override fun toPersistableBundle(value: Persistable): PersistableBundle =
       value.toPersistableBundle()
+
+    override fun fromPersistableBundle(persistableBundle: PersistableBundle): Persistable =
+      Persistable {
+        persistableBundle
+      }
   }
 }
 
@@ -91,4 +96,4 @@ fun Bundle.putPersistable(key: String, data: Persistable?) = putBundle(key, data
 /** Writes a [Persistable] to the [PersistableBundle]. */
 fun PersistableBundle.putPersistable(key: String, data: Persistable?) =
   putPersistableBundle(key, data?.toPersistableBundle())
-// LINT.ThenChange(//external/android_onboarding/java/com/android/onboarding/utils/persistable/Persistable.kt)
+

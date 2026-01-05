@@ -1,6 +1,6 @@
 package com.android.onboarding.utils.persistable
 
-// LINT.IfChange
+
 
 import android.os.Bundle
 import android.os.PersistableBundle
@@ -11,9 +11,14 @@ fun interface Persistable {
   /** Returns a [PersistableBundle] representing this object. */
   fun toPersistableBundle(): PersistableBundle
 
-  companion object : PersistableSerializer<Persistable> {
+  companion object : PersistableSerializer<Persistable>, PersistableDeserializer<Persistable> {
     override fun toPersistableBundle(value: Persistable): PersistableBundle =
       value.toPersistableBundle()
+
+    override fun fromPersistableBundle(persistableBundle: PersistableBundle): Persistable =
+      Persistable {
+        persistableBundle
+      }
   }
 }
 
@@ -85,4 +90,4 @@ fun interface PersistableSerializer<in Type> : NullablePersistableSerializer<Typ
  * directly.
  */
 interface PersistableDelegate<Type> : PersistableSerializer<Type>, PersistableDeserializer<Type>
-// LINT.ThenChange(//external/android_onboarding/java/com/android/onboarding/utils/persistable/host/Persistable.kt)
+

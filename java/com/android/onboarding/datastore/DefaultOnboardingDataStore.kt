@@ -28,7 +28,7 @@ import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.withContext
 
-// LINT.IfChange(datastore_filename_kdoc)
+
 /**
  * A default implementation of [OnboardingDataStore] that stores data in a [DataStore] for the
  * current SUW session.
@@ -56,7 +56,7 @@ import kotlinx.coroutines.withContext
  * @param keyPrefix A key prefix to reduce the chance of key name collision, especially when the
  *   default datastore is being used.
  */
-// LINT.ThenChange()
+
 class DefaultOnboardingDataStore(
   context: Context,
   private val suwMetadataProvider: SuwMetadataProvider = DefaultSuwMetadataProvider(context),
@@ -105,14 +105,25 @@ class DefaultOnboardingDataStore(
 
   private suspend fun writePersistableBundle(key: String, value: PersistableBundle) {
     val keyWithPrefix = appendPrefixIfNecessary(key)
-    getDataStore().edit { it[byteArrayPreferencesKey(keyWithPrefix)] = value.toByteArray() }
+    try {
+      getDataStore().edit { it[byteArrayPreferencesKey(keyWithPrefix)] = value.toByteArray() }
+    } catch (e: Exception) {
+      Log.e(TAG, "Ignoring error", e)
+    }
   }
 
   private suspend fun readPersistableBundle(key: String): PersistableBundle? {
     val keyWithPrefix = appendPrefixIfNecessary(key)
-    return getDataStore().data.firstOrNull()?.get(byteArrayPreferencesKey(keyWithPrefix))?.let {
-      persistableBundleOfChunks(listOf(it))
+    var bundle: PersistableBundle? = null
+    try {
+      bundle =
+        getDataStore().data.firstOrNull()?.get(byteArrayPreferencesKey(keyWithPrefix))?.let {
+          persistableBundleOfChunks(listOf(it))
+        }
+    } catch (e: Exception) {
+      Log.e(TAG, "Ignoring error", e)
     }
+    return bundle
   }
 
   private fun appendPrefixIfNecessary(key: String): String =
@@ -132,10 +143,15 @@ class DefaultOnboardingDataStore(
 
     // Accessing a new SUW session means the previous one is concluded. Clear it.
     if (suwSessionId != getLastAccessedSuwSessionId()) {
-      context.defaultDataStore.edit { it.clear() }
-      dataStore.edit { it.clear() }
-      persistSuwSessionId(suwSessionId)
-      Log.d(TAG, "Cleared DataStore for SUW session $suwSessionId")
+      try {
+        Log.d(TAG, "Preparing dataStore")
+        context.defaultDataStore.edit { it.clear() }
+        dataStore.edit { it.clear() }
+        persistSuwSessionId(suwSessionId)
+        Log.d(TAG, "Cleared DataStore for SUW session $suwSessionId")
+      } catch (e: Exception) {
+        Log.e(TAG, "Ignoring error", e)
+      }
     }
 
     return dataStore
@@ -163,9 +179,9 @@ class DefaultOnboardingDataStore(
 
   private companion object {
     const val TAG = "OnboardingDataStore"
-    // LINT.IfChange
+
     const val DATA_STORE_NAME = "OnboardingDataStore"
-    // LINT.ThenChange(:datastore_filename_kdoc)
+
     const val KEY_LAST_ACCESSED_SUW_SESSION_ID = "last_accessed_suw_session_id"
 
     /**
