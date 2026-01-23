@@ -150,14 +150,14 @@ internal class DefaultOnboardingTaskManager(
     input: I,
   ): OnboardingTaskToken<O>? {
     if (!isTaskRunInSameComponent(contract)) {
-      log.e(
+      log.d(
         "Attempted to run task synchronously but $contract (${contract.nodePackage}) is not running in same process ($nodePackage) "
       )
       return null
     }
 
     if (!localServer.isSynchronousTask(contract)) {
-      log.e(
+      log.d(
         "Attempted to run task state synchronously but $contract is not implemented synchronously"
       )
       return null
@@ -166,7 +166,7 @@ internal class DefaultOnboardingTaskManager(
     val token = generateToken(contract, input)
     try {
       if (!localServer.runTaskSynchronous(token.toErased(), contract.inputEncoder.encode(input))) {
-        log.w("runTaskSynchronous for $token returned false")
+        log.d("runTaskSynchronous for $token returned false")
         return null
       }
     } catch (e: Exception) {
@@ -343,6 +343,24 @@ internal class DefaultOnboardingTaskManager(
         log.w("Service exception while observing metadata for $token", e)
       }
     }
+  }
+
+  override fun <O> getTaskMetadataSynchronous(
+    token: OnboardingTaskToken<O>
+  ): OnboardingMetadataStore? {
+    if (!isTaskRunInSameComponent(token)) {
+      log.d(
+        "Attempted to get task metadata synchronously but $token (${token.nodePackage}) is not running in same process ($nodePackage) "
+      )
+      return null
+    }
+    if (!localServer.isSynchronousTask(token)) {
+      log.d(
+        "Attempted to get task metadata synchronously but $token is not implemented synchronously"
+      )
+      return null
+    }
+    return localServer.getTaskMetadataDirectly(token)
   }
 
   override suspend fun interrupt(token: OnboardingTaskToken<*>, reason: InterruptReason) {
