@@ -4,6 +4,7 @@ import com.android.onboarding.versions.annotations.ChangeId
 import com.android.onboarding.versions.annotations.ChangeRadius
 import com.android.onboarding.versions.changes.Tags.NEXT
 import com.android.onboarding.versions.changes.Tags.P10_DVT
+import com.android.onboarding.versions.changes.Tags.P11_DVT
 import com.android.onboarding.versions.changes.Tags.P11_EVT
 
 const val USE_FRAGMENT_LOGIC = "use_fragment_logic"
@@ -37,7 +38,7 @@ const val JOINED_UP_LOADING = 390215035L
   owner = "scottjonathan",
   breaking = [],
   changeRadius = ChangeRadius.SINGLE_COMPONENT,
-  tags = [USE_FRAGMENT_LOGIC],
+  tags = [USE_FRAGMENT_LOGIC, NEXT, P11_EVT],
   available = "2024-09-16",
 )
 const val TRANSFER_WIFI_INFO_USE_FRAGMENT_LOGIC = 341941999L
@@ -48,7 +49,7 @@ const val TRANSFER_WIFI_INFO_USE_FRAGMENT_LOGIC = 341941999L
   breaking = [],
   changeRadius = ChangeRadius.SINGLE_COMPONENT,
   dependsOn = TRANSFER_WIFI_INFO_USE_FRAGMENT_LOGIC,
-  tags = [MOVE_TO_BACKGROUND],
+  tags = [MOVE_TO_BACKGROUND, NEXT, P11_EVT],
   available = "2024-09-16",
 )
 const val TRANSFER_WIFI_INFO_RUNS_WITHOUT_UI_DEPENDENCY = 342221069L
@@ -399,6 +400,8 @@ const val AUTH_EARLY_UPDATE_ROLLBACK_RUNS_WITHOUT_UI_DEPENDENCY = 368378446L
   breaking = [],
   changeRadius = ChangeRadius.SINGLE_COMPONENT,
   dependsOn = TRANSFER_WIFI_INFO_RUNS_WITHOUT_UI_DEPENDENCY,
+  tags = [NEXT, P11_EVT],
+  available = "2026-01-01",
 )
 const val TRANSFER_WIFI_INFO_TASK_DOES_NOT_USE_LOGIC = 401531972L
 
@@ -408,6 +411,7 @@ const val TRANSFER_WIFI_INFO_TASK_DOES_NOT_USE_LOGIC = 401531972L
   breaking = [],
   changeRadius = ChangeRadius.MULTI_COMPONENT,
   tags = [P11_EVT, NEXT],
+  available = "2025-12-25",
 )
 const val UNIFIED_LOADING_EVERYWHERE = 408134087L
 
@@ -437,7 +441,7 @@ const val PERSIST_ACCOUNTS_SNAPSHOT = 401476658L
   breaking = [],
   tags = [P11_EVT, NEXT],
   changeRadius = ChangeRadius.SINGLE_COMPONENT,
-  available = ChangeId.NOT_AVAILABLE,
+  available = "2025-12-25",
 )
 const val WIZARD_SCRIPT_SUPPORTS_TASK_ACTION = 436772442L
 
@@ -465,8 +469,9 @@ const val DSE_FLOW_CONTROL_PRECALC_TASK_DEFAULT = 438609409L
   bugId = 451533821L,
   owner = "eliselliott",
   breaking = [],
-  tags = [P11_EVT],
+  tags = [P11_EVT, NEXT],
   changeRadius = ChangeRadius.SINGLE_COMPONENT,
+  available = "2025-12-25",
 )
 const val CONSENT_TRANSFER_PRECALC_TASKS_DEFAULT = 451533821L
 
@@ -484,7 +489,7 @@ const val EARLY_SIM_INFO = 434904270L
   breaking = [],
   changeRadius = ChangeRadius.MULTI_COMPONENT,
   tags = [P11_EVT, NEXT],
-  available = ChangeId.NOT_AVAILABLE,
+  available = "2026-01-01",
 )
 const val ESIM_ORCHESTRATION_SUPPORT = 444632096L
 
@@ -499,6 +504,7 @@ const val ESIM_ORCHESTRATION_SUPPORT = 444632096L
   breaking = [],
   tags = [P11_EVT, NEXT],
   changeRadius = ChangeRadius.SINGLE_COMPONENT,
+  available = "2025-12-25",
 )
 const val SUPPORT_MULTI_NEXT_ACTIONS_AND_YIELD_IN_SCRIPT = 448547273L
 
@@ -508,6 +514,7 @@ const val SUPPORT_MULTI_NEXT_ACTIONS_AND_YIELD_IN_SCRIPT = 448547273L
   breaking = [],
   tags = [P11_EVT, NEXT],
   changeRadius = ChangeRadius.SINGLE_COMPONENT,
+  available = "2025-12-25",
 )
 const val ENABLE_SINGLE_WORKER_IN_WIZARD_MANAGER = 450443090L
 
@@ -522,5 +529,33 @@ const val ENABLE_SINGLE_WORKER_IN_WIZARD_MANAGER = 450443090L
   breaking = [],
   tags = [P11_EVT, NEXT],
   changeRadius = ChangeRadius.SINGLE_COMPONENT,
+  available = "2025-12-25",
 )
 const val ENABLE_MULTI_WORKER_IN_NEXT_ACTION_CONTROLLER = 450443584L
+
+@ChangeId(
+  bugId = 475397409L,
+  owner = "atpugnayra",
+  breaking = [],
+  changeRadius = ChangeRadius.MULTI_COMPONENT,
+  tags = [P11_DVT, NEXT],
+  available = ChangeId.NOT_AVAILABLE,
+)
+const val ESIM_FALLBACK_SEPARATION = 475397409L
+
+/**
+ * When enabled, this ignores the phenotype compliance date overrides and instead forces a recent
+ * compliance date for all components.
+ *
+ * This is intended to be a temporary change for P11 EVT due to some issues around compliance date
+ * upgrades and downgrades causing issues.
+ */
+@ChangeId(
+  bugId = 480030468L,
+  owner = "scottjonathan",
+  breaking = [],
+  changeRadius = ChangeRadius.MULTI_COMPONENT,
+  tags = [P11_EVT, NEXT],
+  available = "2026-01-01",
+)
+const val DISABLE_PHENOTYPE_COMPLIANCE_DATE_OVERRIDES = 480030468L

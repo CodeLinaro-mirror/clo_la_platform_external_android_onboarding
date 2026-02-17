@@ -6,12 +6,15 @@ import android.content.Intent;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.os.PersistableBundle;
+import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import com.android.onboarding.utils.StableEquality;
 import com.android.onboarding.utils.persistable.Persistable;
+import com.google.errorprone.annotations.CanIgnoreReturnValue;
 import java.net.URISyntaxException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -19,6 +22,7 @@ import java.util.Objects;
  * Description of a single WizardAction item contained within a setup script. This is an immutable
  * object.
  */
+@Keep
 public class WizardAction implements Parcelable, Persistable, StableEquality {
 
   // These can be made private if converted to Kotlin and the Deserializer moved
@@ -31,18 +35,14 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
   static final String FLOW_KEY = "flow";
   static final String IF_FLOW_KEY = "if_flow";
   static final String BRANCHES_KEY = "branches";
+  static final String DEPENDENCIES_KEY = "dependencies";
 
   /** Special action id indicating that the script should be yielded. */
   public static final String YIELD_ACTION_ID = "#YIELD";
 
   /** The yield action that is used to yield the script. */
   public static final WizardAction YIELD_ACTION =
-      new WizardAction(
-          /* scriptUri= */ YIELD_ACTION_ID,
-          /* index= */ 0,
-          /* id= */ YIELD_ACTION_ID,
-          /* uri= */ null,
-          new WizardBranchArray());
+      new WizardAction.Builder(YIELD_ACTION_ID, 0).id(YIELD_ACTION_ID).uri(null).build();
 
   /** URI to be invoked for this action, generated using "adb shell am to-intent-uri" */
   @Nullable private final String uri;
@@ -59,6 +59,9 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
   /** Transition table, mapping result codes to the next action to run */
   @NonNull private final WizardBranchArray branches;
 
+  /** The dependencies of this action. */
+  @NonNull private final List<String> dependencies;
+
   /** The URI of the script declaring this action. */
   @NonNull private final String scriptUri;
 
@@ -73,57 +76,101 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
 
   @NonNull private final String logId;
 
-  public WizardAction(
-      @NonNull String scriptUri,
-      int index,
-      @Nullable String id,
-      @Nullable String uri,
-      @NonNull WizardBranchArray branches) {
-    this(
-        scriptUri,
-        index,
-        id,
-        uri,
-        /* node= */ null,
-        /* ifLifecycle= */ null,
-        /* flow= */ null,
-        /* ifFlow= */ null,
-        branches);
-  }
-
-  protected WizardAction(WizardAction action) {
-    this(
-        action.scriptUri,
-        action.index,
-        action.id,
-        action.uri,
-        action.node,
-        action.ifLifecycle,
-        action.flow,
-        action.ifFlow,
-        action.branches);
-  }
-
-  public WizardAction(
-      @NonNull String scriptUri,
-      int index,
-      @Nullable String id,
-      @Nullable String uri,
-      @Nullable String node,
-      @Nullable String ifLifecycle,
-      @Nullable String flow,
-      @Nullable String ifFlow,
-      @NonNull WizardBranchArray branches) {
-    this.scriptUri = scriptUri;
-    this.index = index;
-    this.id = id;
-    this.uri = uri;
-    this.node = node;
-    this.ifLifecycle = ifLifecycle;
-    this.flow = flow;
-    this.ifFlow = ifFlow;
-    this.branches = branches;
+  protected WizardAction(Builder builder) {
+    this.scriptUri = builder.scriptUri;
+    this.index = builder.index;
+    this.id = builder.id;
+    this.uri = builder.uri;
+    this.node = builder.node;
+    this.ifLifecycle = builder.ifLifecycle;
+    this.flow = builder.flow;
+    this.ifFlow = builder.ifFlow;
+    this.branches = builder.branches;
+    this.dependencies = builder.dependencies;
     this.logId = String.format("%s#%s", scriptUri, id);
+  }
+
+  /** Builder for {@link WizardAction}. */
+  public static class Builder {
+    private final String scriptUri;
+    private final int index;
+    private String id;
+    private String uri;
+    private String node;
+    private String ifLifecycle;
+    private String flow;
+    private String ifFlow;
+    private WizardBranchArray branches = new WizardBranchArray();
+    private List<String> dependencies = new ArrayList<>();
+
+    public Builder(@NonNull String scriptUri, int index) {
+      this.scriptUri = scriptUri;
+      this.index = index;
+    }
+
+    @CanIgnoreReturnValue
+    public Builder id(@Nullable String id) {
+      this.id = id;
+      return this;
+    }
+
+    @CanIgnoreReturnValue
+    public Builder uri(@Nullable String uri) {
+      this.uri = uri;
+      return this;
+    }
+
+    @CanIgnoreReturnValue
+    public Builder node(@Nullable String node) {
+      this.node = node;
+      return this;
+    }
+
+    @CanIgnoreReturnValue
+    public Builder ifLifecycle(@Nullable String ifLifecycle) {
+      this.ifLifecycle = ifLifecycle;
+      return this;
+    }
+
+    @CanIgnoreReturnValue
+    public Builder flow(@Nullable String flow) {
+      this.flow = flow;
+      return this;
+    }
+
+    @CanIgnoreReturnValue
+    public Builder ifFlow(@Nullable String ifFlow) {
+      this.ifFlow = ifFlow;
+      return this;
+    }
+
+    @CanIgnoreReturnValue
+    public Builder branches(@NonNull WizardBranchArray branches) {
+      this.branches = branches;
+      return this;
+    }
+
+    @CanIgnoreReturnValue
+    public Builder dependencies(@NonNull List<String> dependencies) {
+      this.dependencies = dependencies;
+      return this;
+    }
+
+    public WizardAction build() {
+      return new WizardAction(this);
+    }
+  }
+
+  public Builder toBuilder() {
+    return new Builder(scriptUri, index)
+        .id(id)
+        .uri(uri)
+        .node(node)
+        .ifLifecycle(ifLifecycle)
+        .flow(flow)
+        .ifFlow(ifFlow)
+        .branches(branches)
+        .dependencies(dependencies);
   }
 
   @Nullable
@@ -198,6 +245,11 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
     return branches;
   }
 
+  @NonNull
+  public List<String> getDependencies() {
+    return dependencies;
+  }
+
   @Override
   public boolean equals(Object obj) {
     if (obj instanceof WizardAction) {
@@ -210,14 +262,16 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
           && Objects.equals(scriptUri, o.scriptUri)
           && Objects.equals(ifLifecycle, o.ifLifecycle)
           && Objects.equals(flow, o.flow)
-          && Objects.equals(ifFlow, o.ifFlow);
+          && Objects.equals(ifFlow, o.ifFlow)
+          && Objects.equals(dependencies, o.dependencies);
     }
     return false;
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(scriptUri, index, id, uri, node, ifLifecycle, flow, ifFlow, branches);
+    return Objects.hash(
+        scriptUri, index, id, uri, node, ifLifecycle, flow, ifFlow, branches, dependencies);
   }
 
   @Override
@@ -240,6 +294,8 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
         + index
         + " branches="
         + branches
+        + " dependencies="
+        + dependencies
         + "}";
   }
 
@@ -255,6 +311,7 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
     bldr.append(indentStr).append(" flow = ").append(flow).append("\n");
     bldr.append(indentStr).append(" ifFlow = ").append(ifFlow).append("\n");
     bldr.append(indentStr).append(" branches = ").append(branches).append("\n");
+    bldr.append(indentStr).append(" dependencies = ").append(dependencies).append("\n");
     return bldr.append(indentStr).append("}").toString();
   }
 
@@ -274,6 +331,7 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
     dest.writeString(flow);
     dest.writeString(ifFlow);
     dest.writeParcelable(branches, flags);
+    dest.writeStringList(dependencies);
   }
 
   public static final Parcelable.Creator<WizardAction> CREATOR =
@@ -291,8 +349,18 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
 
           WizardBranchArray branches =
               source.readParcelable(WizardBranchArray.class.getClassLoader());
-          return new WizardAction(
-              scriptUri, index, id, uri, node, ifLifecycle, flow, ifFlow, branches);
+          List<String> dependencies = new ArrayList<>();
+          source.readStringList(dependencies);
+          return new WizardAction.Builder(scriptUri, index)
+              .id(id)
+              .uri(uri)
+              .node(node)
+              .ifLifecycle(ifLifecycle)
+              .flow(flow)
+              .ifFlow(ifFlow)
+              .branches(branches)
+              .dependencies(dependencies)
+              .build();
         }
 
         @Override
@@ -334,6 +402,7 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
     bundle.putString(FLOW_KEY, flow);
     bundle.putString(IF_FLOW_KEY, ifFlow);
     putPersistable(bundle, BRANCHES_KEY, branches);
+    bundle.putStringArray(DEPENDENCIES_KEY, dependencies.toArray(new String[0]));
 
     return bundle;
   }

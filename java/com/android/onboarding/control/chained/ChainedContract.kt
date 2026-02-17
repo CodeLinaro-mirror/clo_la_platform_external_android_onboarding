@@ -1,7 +1,6 @@
 package com.android.onboarding.control.chained
 
 import android.os.PersistableBundle
-import android.os.Process
 import android.util.Log
 import androidx.activity.result.ActivityResult
 import com.android.onboarding.compatibility.compatGetBoolean
@@ -19,6 +18,7 @@ import com.android.onboarding.pending.PendingContract
 import com.android.onboarding.pending.PendingTaskContract
 import com.android.onboarding.utils.StableEquality
 import com.android.onboarding.utils.contentDeepEquals
+import com.android.onboarding.utils.currentUserIdentifier
 import com.android.onboarding.utils.generateHash
 import com.android.onboarding.utils.persistable.Persistable
 import com.android.onboarding.utils.persistable.PersistableBundle
@@ -131,7 +131,7 @@ sealed interface ChainedContract<R> : Persistable, NodeRef, StableEquality {
    */
   class ActivityToTask(
     private val session: PersistableBundle,
-    override val target: PendingContract.ErasedActivity,
+    target: PendingContract.Activity<*>,
     override val callbackRef: UniqueNodeRef,
     private val callbackServiceIntent: PersistableIntent,
     override val estimatedCallbackRuntime: Duration?,
@@ -141,6 +141,8 @@ sealed interface ChainedContract<R> : Persistable, NodeRef, StableEquality {
     private val state: PersistableBundle? = null,
     override val callbackKey: String = target.asNodeRef().identity(),
   ) : Activity, NodeRef by callbackRef, StableEquality {
+    override val target = target.erase()
+
     override fun toString() =
       "ChainedContract.ActivityToTask(target=${target.identity()},callback=${callbackRef.identity()},callbackKey=${callbackKey},handlesFailure=$handlesFailure)"
 
@@ -247,12 +249,14 @@ sealed interface ChainedContract<R> : Persistable, NodeRef, StableEquality {
    */
   class ActivityToActivity(
     private val session: PersistableBundle,
-    override val target: PendingContract.ErasedActivity,
+    target: PendingContract.Activity<*>,
     override val callbackRef: UniqueNodeRef,
     private val callbackIntent: PersistableIntent,
     private val callbackUserId: Int,
     override val callbackKey: String = target.asNodeRef().identity(),
   ) : Activity, NodeRef by callbackRef, StableEquality {
+    override val target: PendingContract.ErasedActivity = target.erase()
+
     // No runtime estimates for activities as we don't care about it just yet.
     override val estimatedCallbackRuntime: Duration? = null
 
@@ -368,7 +372,7 @@ sealed interface ChainedContract<R> : Persistable, NodeRef, StableEquality {
    */
   class TaskToTask(
     private val session: PersistableBundle,
-    override val target: PendingContract.ErasedTask,
+    target: PendingContract.Task<*>,
     override val callbackRef: UniqueNodeRef,
     private val callbackServiceIntent: PersistableIntent,
     private val callbackSource: NodeRef = target,
@@ -379,6 +383,8 @@ sealed interface ChainedContract<R> : Persistable, NodeRef, StableEquality {
     private val state: PersistableBundle? = null,
     override val callbackKey: String = target.asNodeRef().identity(),
   ) : Task, NodeRef by callbackRef, StableEquality {
+    override val target = target.erase()
+
     override fun toString() =
       "ChainedContract.TaskToTask(target=${target.identity()},callback=${callbackRef.identity()},callbackKey=${callbackKey},handlesFailure=$handlesFailure)"
 
@@ -619,7 +625,7 @@ sealed interface ChainedContract<R> : Persistable, NodeRef, StableEquality {
     private fun extractCallbackUserId(bundle: PersistableBundle): Int {
       val id = bundle.getInt(KEY_CALLBACK_USER_ID, -69)
       return if (id == -69) {
-        val currentUserId = Process.myUserHandle().identifier
+        val currentUserId = currentUserIdentifier
         Log.w(TAG, "Callback user ID is not set, using current user ID: $currentUserId")
         currentUserId
       } else {

@@ -26,7 +26,9 @@ private constructor(private var _lastUpdate: Instant, bundle: PersistableBundle)
 
   constructor() : this(Instant.now(), PersistableBundle())
 
-  val lastUpdate: Instant = _lastUpdate
+  /** The last update time of the store. */
+  val lastUpdate
+    get() = _lastUpdate
 
   /** True if there is no metadata in this store. */
   val isEmpty: Boolean
@@ -90,6 +92,18 @@ private constructor(private var _lastUpdate: Instant, bundle: PersistableBundle)
     }
   }
 
+  /**
+   * Replace metadata in this store with metadata from [other].
+   *
+   * Any metadata not present in [other] will not be modified.
+   */
+  fun putAll(other: OnboardingMetadataStore) {
+    synchronized(bundle) {
+      _lastUpdate = Instant.now()
+      bundle.putAll(other.bundle)
+    }
+  }
+
   /** Clears all stored metadata of any type. */
   fun clear() {
     synchronized(bundle) {
@@ -99,9 +113,8 @@ private constructor(private var _lastUpdate: Instant, bundle: PersistableBundle)
   }
 
   override fun toString(): String {
-    return "OnboardingMetadataStore{lastUpdate=$lastUpdate, metadata=" +
-      bundle.keySet().joinToString(",") +
-      "}"
+    val metadataString = bundle.keySet().joinToString(", ") { key -> "$key=${bundle.get(key)}" }
+    return "OnboardingMetadataStore{lastUpdate=$lastUpdate, metadata={$metadataString}}"
   }
 
   override fun toPersistableBundle() =

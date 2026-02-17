@@ -1,15 +1,17 @@
 package com.android.onboarding.pending
 
+import android.content.Context.BIND_ALLOW_ACTIVITY_STARTS
+import android.os.Build
 import android.os.PersistableBundle
-import android.os.Process.myUserHandle
 import com.android.onboarding.contracts.annotations.InternalOnboardingApi
 import com.android.onboarding.encoding.ResultHandler
 import com.android.onboarding.encoding.WithInputEncoder
 import com.android.onboarding.nodes.ComponentRef
 import com.android.onboarding.nodes.NodeRef
 import com.android.onboarding.nodes.generateHash
+import com.android.onboarding.utils.currentUserIdentifier
 import com.android.onboarding.utils.generateHash
-import com.android.onboarding.utils.logging.logger
+import com.android.onboarding.utils.logging.OnboardingLog
 import com.android.onboarding.utils.persistable.PersistableIntent
 import java.util.Objects
 
@@ -30,9 +32,7 @@ interface BackgroundLaunchable<I> : NodeRef, WithInputEncoder<I, PersistableBund
   val taskServiceIntent: PersistableIntent
 
   /** Returns the target user id for the task, given the [input]. */
-  fun getTargetUserId(input: I): Int {
-    return myUserHandle().identifier
-  }
+  fun getTargetUserId(input: I): Int = currentUserIdentifier
 
   /** Returns the target component for the task, given the [input]. */
   fun getTargetComponent(input: I): String {
@@ -40,7 +40,7 @@ interface BackgroundLaunchable<I> : NodeRef, WithInputEncoder<I, PersistableBund
   }
 
   companion object {
-    private val log = logger()
+    private val log = OnboardingLog.logger("BackgroundLaunchable")
     const val SERVICE_ACTION = "com.android.onboarding.task.RUN_ONBOARDING_TASK"
 
     /**
@@ -60,6 +60,12 @@ interface BackgroundLaunchable<I> : NodeRef, WithInputEncoder<I, PersistableBund
           `package` = component.nodePackage,
           categories = setOf(component.subcomponent),
         )
+      if (component.identity() == "com.google.android.apps.restore/restore") {
+        if (Build.VERSION.SDK_INT >= 34) {
+          log.v("Allowing activity starts as special case for restore")
+          intent.addFlags(BIND_ALLOW_ACTIVITY_STARTS)
+        }
+      }
       if (component.nodePackage == "com.google.android.gms" && component.subcomponent != "auth") {
         log.v("Rewriting GMS intent action")
         // Clear categories and rewrite GMS intent action so it's unique for all submodules.

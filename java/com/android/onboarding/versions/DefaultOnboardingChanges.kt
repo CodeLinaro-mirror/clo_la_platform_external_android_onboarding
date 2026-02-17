@@ -4,11 +4,9 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.pm.PackageManager.NameNotFoundException
-import android.os.Build
-import android.os.SystemProperties
 import android.provider.Settings
 import com.android.onboarding.contracts.annotations.InternalOnboardingApi
-import com.android.onboarding.utils.logging.logger
+import com.android.onboarding.utils.logging.OnboardingLog
 import com.android.onboarding.versions.annotations.ChangeId
 import com.android.onboarding.versions.annotations.ValidChangeId
 import com.android.onboarding.versions.changes.ALL_CHANGE_IDS
@@ -96,16 +94,6 @@ class DefaultOnboardingChanges(context: Context) : BaseOnboardingChanges() {
     }
   }
 
-  override fun getSystemProperty(key: String): String? {
-    return if (Build.VERSION.SDK_INT >= 28) {
-      SystemProperties.get(key).takeIf(String::isNotBlank)
-    } else {
-      // On less than 28 we had length limits for system properties - we'll just not support
-      // this feature on older versions.
-      null
-    }
-  }
-
   @Suppress(
     // We've already confirmed it's not cross-boundary.
     "ValidChangeId"
@@ -132,6 +120,6 @@ class DefaultOnboardingChanges(context: Context) : BaseOnboardingChanges() {
   }
 
   companion object {
-    private val log = logger()
+    private val log = OnboardingLog.logger("DefaultOnboardingChanges")
   }
 }

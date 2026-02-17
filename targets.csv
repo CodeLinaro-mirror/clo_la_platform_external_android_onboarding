@@ -11,6 +11,7 @@ android_onboarding.contracts.provisioning
 android_onboarding.contracts.setupwizard
 android_onboarding.contracts.setupwizard.orchestrator
 android_onboarding.contracts.testing
+android_onboarding.control.ActivityLaunch
 android_onboarding.control.OrchestratedResult
 android_onboarding.control.annotations
 android_onboarding.control.chained
@@ -18,7 +19,6 @@ android_onboarding.datastore
 android_onboarding.encoding
 android_onboarding.encoding.encoding-jvm
 android_onboarding.flags
-android_onboarding.flags.flags_hilt
 android_onboarding.flags.testing
 android_onboarding.metadata
 android_onboarding.nodes
@@ -29,6 +29,7 @@ android_onboarding.pending
 android_onboarding.process
 android_onboarding.shim
 android_onboarding.tasks.CrossProcessTaskManager
+android_onboarding.tasks.DefaultOnboardingTaskManager
 android_onboarding.tasks.DefaultOnboardingTaskManagerServiceBinder
 android_onboarding.tasks.OnboardingTask
 android_onboarding.tasks.OnboardingTaskContract
@@ -69,6 +70,7 @@ android_onboarding.utils.persistable.persistable-jvm
 android_onboarding.utils.resources
 android_onboarding.utils.suwmetadata
 android_onboarding.utils.time
+android_onboarding.utils.user
 android_onboarding.versions
 android_onboarding.versions.BaseMutableOnboardingChanges
 android_onboarding.versions.BaseOnboardingChanges
@@ -78,5 +80,6 @@ android_onboarding.versions.annotations
 android_onboarding.versions.change_collector
 android_onboarding.versions.change_collector.change_collector_lib
 android_onboarding.versions.changes
+android_onboarding.waiting.waiting_screen_provider
 android_onboarding.wizardmanager.actions
 wizard_manager.WizardManagerExtras

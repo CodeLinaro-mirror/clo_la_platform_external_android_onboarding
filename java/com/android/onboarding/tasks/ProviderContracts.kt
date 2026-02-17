@@ -25,8 +25,10 @@ import com.android.onboarding.tasks.precalculation.annotations.PPrecalculation
 import com.android.onboarding.tasks.precalculation.annotations.PUsesPrecalculatedResult
 import com.android.onboarding.tasks.precalculation.annotations.Precalculation
 import com.android.onboarding.tasks.precalculation.annotations.UsesPrecalculatedResult
+import com.android.onboarding.utils.KnownStableEquality
 import com.android.onboarding.utils.StableEquality
 import com.android.onboarding.utils.forceToString
+import com.android.onboarding.utils.persistable.NullSafePersistableBundleExtensions.getIntOrThrow
 import com.android.onboarding.utils.persistable.Persistable
 import com.android.onboarding.utils.persistable.PersistableBundle
 import com.android.onboarding.utils.persistable.PersistableDeserializer
@@ -76,6 +78,65 @@ private constructor(final override val nodeComponent: String, final override val
 }
 
 /**
+ * A [ProviderContract] for getting diagnostic information about the
+ * [OnboardingTaskManagerServiceBinder].
+ *
+ * @param component a [ComponentRef] of the target component providing the data.
+ */
+class DiagnosisProviderContract(component: ComponentRef) :
+  ProviderContract<DiagnosisProviderContract.Input, DiagnosisProviderContract.Output>(
+    component = component,
+    type = "DiagnosisProviderContract",
+  ) {
+  override val inputEncoder = Encoder(Input::toPersistableBundle)
+  override val inputDecoder = Input
+  override val resultEncoder = Encoder(Output::toPersistableBundle)
+  override val resultDecoder = Output
+
+  override fun cleanInput(input: Input): String = input.toString()
+
+  /**
+   * Input arguments to [DiagnosisProviderContract].
+   *
+   * @property delayFor if set, delay execution for specified duration.
+   */
+  data class Input(val delayFor: @KnownStableEquality Duration? = null) :
+    Persistable, StableEquality {
+    override fun toPersistableBundle() = PersistableBundle {
+      putString(KEY_DELAY_FOR, delayFor?.toString())
+    }
+
+    companion object : PersistableDeserializer<Input> {
+      private const val KEY_DELAY_FOR = "delayFor"
+
+      override fun fromPersistableBundle(persistableBundle: PersistableBundle) =
+        Input(delayFor = persistableBundle.getString(KEY_DELAY_FOR)?.let(Duration::parse))
+    }
+  }
+
+  /**
+   * Outputs container for [DiagnosisProviderContract].
+   *
+   * @property ownerIdentityHash hash code of the owner (usually
+   *   [OnboardingTaskManagerServiceBinder]) instance identity as implemented by the jvm.
+   */
+  data class Output(val ownerIdentityHash: Int) : Persistable, StableEquality {
+    override fun toPersistableBundle() = PersistableBundle {
+      putInt(KEY_OWNER_IDENTITY_HASH, ownerIdentityHash)
+    }
+
+    companion object : PersistableDeserializer<Output> {
+      private const val KEY_OWNER_IDENTITY_HASH = "ownerIdentityHash"
+
+      override fun fromPersistableBundle(persistableBundle: PersistableBundle) =
+        Output(ownerIdentityHash = persistableBundle.getIntOrThrow(KEY_OWNER_IDENTITY_HASH))
+    }
+  }
+
+  companion object : Builder<Input, Output> by Builder(::DiagnosisProviderContract)
+}
+
+/**
  * A [ProviderContract] for getting a list of all [OnboardingNodes][OnboardingNode] target component
  * exposes for other provider interactions along with other annotation metadata each node contains.
  *
@@ -115,6 +176,7 @@ private constructor(
   val isTask: Boolean,
   val isActivity: Boolean,
   val onboardingNode: POnboardingNode,
+  val workerId: Int,
   val usesPrecalculatedResult: PUsesPrecalculatedResult?,
   val precalculation: PPrecalculation?,
   val hasTaskAlternative: PHasTaskAlternative?,
@@ -122,6 +184,7 @@ private constructor(
 ) : Persistable, NodeRef by onboardingNode.asNodeRef() {
   override fun toPersistableBundle() = PersistableBundle {
     putPersistable(KEY_ONBOARDING_NODE, onboardingNode)
+    putInt(KEY_WORKER_ID, workerId)
     putPersistable(KEY_USES_PRECALCULATION_RESULT, usesPrecalculatedResult)
     putPersistable(KEY_PRECALCULATION, precalculation)
     putPersistable(KEY_HAS_TASK_ALTERNATIVE, hasTaskAlternative)
@@ -132,6 +195,7 @@ private constructor(
 
   companion object : PersistableDeserializer<ContractMetadata> {
     private const val KEY_ONBOARDING_NODE = "ONBOARDING_NODE"
+    private const val KEY_WORKER_ID = "WORKER_ID"
     private const val KEY_USES_PRECALCULATION_RESULT = "USES_PRECALCULATION_RESULT"
     private const val KEY_PRECALCULATION = "PRECALCULATION"
     private const val KEY_HAS_TASK_ALTERNATIVE = "HAS_TASK_ALTERNATIVE"
@@ -148,6 +212,7 @@ private constructor(
         isActivity = true,
         onboardingNode =
           klass.findAnnotationsOfType<OnboardingNode>().single().let(::POnboardingNode),
+        workerId = OnboardingNode.extractWorkerIdFromClass(klass.java),
         usesPrecalculatedResult =
           klass
             .findAnnotationsOfType<UsesPrecalculatedResult>()
@@ -183,6 +248,7 @@ private constructor(
         isActivity = false,
         onboardingNode =
           klass.findAnnotationsOfType<OnboardingNode>().single().let(::POnboardingNode),
+        workerId = OnboardingNode.extractWorkerIdFromClass(klass.java),
         usesPrecalculatedResult =
           klass
             .findAnnotationsOfType<UsesPrecalculatedResult>()
@@ -218,6 +284,7 @@ private constructor(
         isActivity = persistableBundle.compatGetBoolean(KEY_IS_ACTIVITY),
         onboardingNode =
           requireNotNull(persistableBundle.getPersistable(KEY_ONBOARDING_NODE, OnboardingNode)),
+        workerId = persistableBundle.getInt(KEY_WORKER_ID, OnboardingNode.UNSPECIFIED_WORKER),
         usesPrecalculatedResult =
           persistableBundle.getPersistable(KEY_USES_PRECALCULATION_RESULT, UsesPrecalculatedResult),
         precalculation = persistableBundle.getPersistable(KEY_PRECALCULATION, PPrecalculation),
