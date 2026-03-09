@@ -8,8 +8,6 @@ import android.os.Build
 import android.os.DeadObjectException
 import android.os.IBinder
 import android.os.PersistableBundle
-import android.os.Process
-import android.os.UserHandle
 import androidx.annotation.VisibleForTesting
 import com.android.onboarding.contracts.annotations.InternalOnboardingApi
 import com.android.onboarding.contracts.annotations.InterruptReason
@@ -23,8 +21,10 @@ import com.android.onboarding.tasks.service.OnboardingTaskServiceClient
 import com.android.onboarding.tasks.service.OnboardingTaskServiceClientException
 import com.android.onboarding.tasks.service.OnboardingTaskServiceException
 import com.android.onboarding.tasks.service.OnboardingTaskServiceServerException
+import com.android.onboarding.utils.currentUserIdentifier
 import com.android.onboarding.utils.logging.OnboardingLog as Log
 import com.android.onboarding.utils.safeUnbindService
+import com.android.onboarding.utils.userHandleOf
 import com.android.onboarding.versions.OnboardingChanges
 import com.android.onboarding.versions.changes.CHANGE_ID_ASYNC_TASK_CLIENT
 import com.android.onboarding.versions.changes.CHANGE_ID_ASYNC_TASK_SERVER
@@ -58,6 +58,7 @@ class DefaultCrossProcessTaskManager(
    */
   @VisibleForTesting
   val serviceRegistry = ConcurrentHashMap<NodeRef.Stable, OnboardingTaskManagerServiceConnection>()
+  private val serviceUsage = ConcurrentHashMap<NodeRef.Stable, Int>()
 
   override suspend fun startTask(token: OnboardingTaskToken<*>, input: PersistableBundle) {
     val service = prepareService(token)
@@ -65,12 +66,10 @@ class DefaultCrossProcessTaskManager(
 
     return service.execute(
       token,
-      closeServiceAfterExecution = false,
       onError = { Log.w(TAG, "startTask#Task service failed for token ${token.identity()}", it) },
     ) {
       it.startTask(token, input)
     }
-    // We need to maintain the connection to not lose the in-memory execution cache.
   }
 
   override suspend fun <O> getTaskState(token: OnboardingTaskToken<O>): OnboardingTaskState<O> {
@@ -189,36 +188,58 @@ class DefaultCrossProcessTaskManager(
     val nodeRef = token.asNodeRef()
     synchronized(serviceRegistry) {
       val existingService = serviceRegistry[nodeRef]
-      if (existingService == null) {
-        Log.d(TAG, "prepareService#Existing service is null for $nodeRef")
-        val listener =
-          object : ConnectionListener {
-            override fun onServiceConnected() {}
-
-            override fun onServiceDisconnected() {
-              serviceRegistry.remove(nodeRef)
-            }
-
-            override fun onConnectionClosed() {
-              serviceRegistry.remove(nodeRef)
-            }
+      if (existingService != null) {
+        synchronized(existingService) {
+          if (!existingService.isClosed) {
+            Log.d(TAG, "prepareService#Returning existing service $existingService for $nodeRef")
+            increaseServiceUsage(nodeRef)
+            return existingService
+          } else {
+            Log.d(TAG, "prepareService#Existing service is closed $existingService for $nodeRef")
+            // The service is closed/closing, so we remove it (if it hasn't been already) and
+            // create a new one.
+            serviceRegistry.remove(nodeRef, existingService)
           }
-        return OnboardingTaskManagerServiceConnection(
-            context = applicationContext,
-            intent = intent,
-            targetUserId = token.targetUserId,
-            listener = listener,
-            onboardingChanges = onboardingChanges,
-            targetComponent = token,
-          )
-          .also { ref ->
-            Log.d(TAG, "Adding service $ref to serviceRegistry. ComponentRef=$nodeRef")
-            serviceRegistry[nodeRef] = ref
-          }
-      } else {
-        Log.d(TAG, "prepareService#Returning existing service $existingService for $nodeRef")
-        return existingService
+        }
       }
+
+      Log.d(TAG, "prepareService#Creating new service for $nodeRef")
+      val listener =
+        object : ConnectionListener {
+          override fun onServiceConnected() {}
+
+          override fun onServiceDisconnected() {
+            serviceRegistry.remove(nodeRef)
+            serviceUsage.remove(nodeRef)
+          }
+
+          override fun onConnectionClosed(connection: OnboardingTaskManagerServiceConnection) {
+            serviceRegistry.remove(nodeRef, connection)
+            serviceUsage.remove(nodeRef, 0)
+          }
+        }
+      return OnboardingTaskManagerServiceConnection(
+          context = applicationContext,
+          intent = intent,
+          targetUserId = token.targetUserId,
+          listener = listener,
+          onboardingChanges = onboardingChanges,
+          targetComponent = token,
+          serviceUsage = serviceUsage,
+        )
+        .also { ref ->
+          Log.d(TAG, "Adding service $ref to serviceRegistry. ComponentRef=$nodeRef")
+          serviceRegistry[nodeRef] = ref
+          increaseServiceUsage(nodeRef)
+        }
+    }
+  }
+
+  private fun increaseServiceUsage(nodeRef: NodeRef.Stable) {
+    synchronized(serviceUsage) {
+      val newUsageCount = serviceUsage[nodeRef]?.inc() ?: 1
+      serviceUsage[nodeRef] = newUsageCount
+      Log.d(TAG, "Service connection usage for $nodeRef has increased to $newUsageCount")
     }
   }
 
@@ -230,6 +251,7 @@ class DefaultCrossProcessTaskManager(
     synchronized(serviceRegistry) {
       val services = serviceRegistry.values
       serviceRegistry.clear()
+      serviceUsage.clear()
       for (service in services) {
         service.close()
       }
@@ -245,6 +267,7 @@ private constructor(
   private val listener: ConnectionListener,
   private val onboardingChanges: OnboardingChanges,
   private val targetComponent: ComponentRef,
+  private val serviceUsage: ConcurrentHashMap<NodeRef.Stable, Int>,
 ) : AutoCloseable, ServiceConnection {
   private val context = WeakReference(context.applicationContext)
   private val service = MutableStateFlow<OnboardingTaskServiceClient?>(null)
@@ -286,14 +309,11 @@ private constructor(
    * @param onError a notify callback to be invoked on any expected errors. This callback does not
    *   suppress the error and will always rethrow it. It is meant for error observation to log it or
    *   reach to it in other ways.
-   * @param closeServiceAfterExecution should service closure be attempted after each execution.
-   *   Even if true, it is still subject to flagging state.
    * @throws OnboardingTaskServiceException
    */
   suspend fun <R> execute(
     ref: UniqueNodeRef,
     onError: (OnboardingTaskServiceException) -> Unit,
-    closeServiceAfterExecution: Boolean = true,
     action: suspend (service: OnboardingTaskServiceClient) -> R,
   ): R =
     try {
@@ -301,7 +321,7 @@ private constructor(
       action(server)
     } catch (e: DeadObjectException) {
       Log.w(TAG, "Task service died!", e)
-      close()
+      closeRef(ref)
       val clientError = OnboardingTaskServiceClientException(ref, e, ERROR_SERVICE_DIED)
       onError(clientError)
       throw clientError
@@ -310,22 +330,52 @@ private constructor(
       throw e
     } finally {
       if (
-        closeServiceAfterExecution &&
-          onboardingChanges.currentProcessSupportsChange(CLOSE_SERVICE_CONNECTION_AFTER_RPC_ID) &&
+        onboardingChanges.currentProcessSupportsChange(CLOSE_SERVICE_CONNECTION_AFTER_RPC_ID) &&
           onboardingChanges.componentSupportsChange(
             targetComponent.nodeComponent,
             CLOSE_SERVICE_CONNECTION_AFTER_RPC_ID,
           )
       ) {
-        close()
+        closeRef(ref)
       }
     }
 
+  /**
+   * Decreases the service usage for [ref]. Close the corresponding service connection if there's no
+   * longer any usage.
+   */
+  private fun closeRef(ref: UniqueNodeRef) {
+    synchronized(this) {
+      if (decreaseServiceUsage(ref.asNodeRef()) == 0) {
+        close()
+      }
+    }
+  }
+
+  private fun decreaseServiceUsage(nodeRef: NodeRef.Stable): Int {
+    synchronized(serviceUsage) {
+      val newUsageCount = serviceUsage[nodeRef]?.dec() ?: 0
+      serviceUsage[nodeRef] = newUsageCount
+      Log.d(TAG, "Service connection usage for $nodeRef has decreased to $newUsageCount")
+      return newUsageCount
+    }
+  }
+
+  @VisibleForTesting
+  var isClosed = false
+    private set
+
   override fun close() {
-    Log.i(TAG, "Closing service connection: $this")
-    context.get()?.let(::safeUnbindService)
+    synchronized(this) {
+      if (isClosed) return
+      Log.i(TAG, "Closing service connection: $this")
+      isClosed = true
+    }
+    // We remove the connection from the registry first to ensure no new clients get this dying
+    // connection.
+    listener.onConnectionClosed(this)
     this@OnboardingTaskManagerServiceConnection.service.value = null
-    listener.onConnectionClosed()
+    context.get()?.let(::safeUnbindService)
   }
 
   companion object {
@@ -342,6 +392,7 @@ private constructor(
       listener: ConnectionListener,
       onboardingChanges: OnboardingChanges,
       targetComponent: ComponentRef,
+      serviceUsage: ConcurrentHashMap<NodeRef.Stable, Int>,
     ): OnboardingTaskManagerServiceConnection {
       val applicationContext = context.applicationContext
       val connection =
@@ -350,9 +401,10 @@ private constructor(
           listener,
           onboardingChanges,
           targetComponent.asComponentRef(),
+          serviceUsage,
         )
       val isServiceBound =
-        if (targetUserId != Process.myUserHandle().identifier) {
+        if (targetUserId != currentUserIdentifier) {
           bindServiceCrossUser(applicationContext, intent, connection, targetUserId)
         } else {
           bindService(applicationContext, intent, connection)
@@ -397,18 +449,18 @@ private constructor(
       try {
         Log.i(
           TAG,
-          "Binding cross-user: $intent from user ${Process.myUserHandle().identifier} to user $targetUserId",
+          "Binding cross-user: $intent from user $currentUserIdentifier to user $targetUserId",
         )
         return context.bindServiceAsUser(
           intent,
           connection,
           Context.BIND_AUTO_CREATE,
-          UserHandle.of(targetUserId),
+          userHandleOf(targetUserId),
         )
       } catch (e: Exception) {
         Log.w(
           TAG,
-          "Failed to bind cross-user: $intent from user ${Process.myUserHandle().identifier} to user $targetUserId",
+          "Failed to bind cross-user: $intent from user $currentUserIdentifier to user $targetUserId",
           e,
         )
         return false
@@ -437,6 +489,6 @@ private constructor(
      *
      * @see close
      */
-    fun onConnectionClosed()
+    fun onConnectionClosed(connection: OnboardingTaskManagerServiceConnection)
   }
 }

@@ -1,7 +1,6 @@
 package com.android.onboarding.tasks
 
 import android.os.PersistableBundle
-import android.os.Process.myUserHandle
 import androidx.annotation.VisibleForTesting
 import com.android.onboarding.contracts.annotations.InternalOnboardingApi
 import com.android.onboarding.contracts.annotations.InterruptReason
@@ -20,6 +19,7 @@ import com.android.onboarding.tasks.service.OnboardingTaskServiceServer
 import com.android.onboarding.utils.KnownStableEquality
 import com.android.onboarding.utils.StableEquality
 import com.android.onboarding.utils.TimeSource
+import com.android.onboarding.utils.currentUserIdentifier
 import com.android.onboarding.utils.logging.OnboardingLog
 import com.android.onboarding.utils.persistable.Persistable
 import com.android.onboarding.utils.persistable.PersistableDeserializer
@@ -31,6 +31,7 @@ import com.android.onboarding.versions.OnboardingChanges
 import com.android.onboarding.versions.changes.CHANGE_ID_FULL_LOCAL_BINDER
 import com.android.onboarding.versions.changes.STORE_TASK_STATES_CHANGE_ID
 import com.google.common.util.concurrent.ListenableFuture
+import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.ConcurrentLinkedQueue
 import kotlin.coroutines.CoroutineContext
@@ -71,10 +72,10 @@ import kotlinx.coroutines.withContext
  * @param taskDataStore [OnboardingDataStore] to persist task data.
  */
 @InternalOnboardingApi
-internal class DefaultOnboardingTaskManager(
+class DefaultOnboardingTaskManager(
   private val component: ComponentRef,
   coroutineContext: CoroutineContext,
-  private val localServer: OnboardingTaskServiceServer,
+  private val localServer: OnboardingTaskServiceServer?,
   private val onboardingChanges: OnboardingChanges,
   private val taskDataStore: OnboardingDataStore,
   private val crossProcessTaskManager: CrossProcessTaskManager,
@@ -101,6 +102,8 @@ internal class DefaultOnboardingTaskManager(
       nodeId = generateNodeId(),
       targetUserId = contract.getTargetUserId(input),
       targetPackageName = contract.getTargetComponent(input),
+      timeout =
+        (contract as? OnboardingTaskContract)?.metadata?.timeoutInSeconds?.let(Duration::ofSeconds),
     )
 
   override fun close() {
@@ -153,6 +156,11 @@ internal class DefaultOnboardingTaskManager(
       log.d(
         "Attempted to run task synchronously but $contract (${contract.nodePackage}) is not running in same process ($nodePackage) "
       )
+      return null
+    }
+
+    if (localServer == null) {
+      log.d("Attempted to run task state synchronously but localServer is null")
       return null
     }
 
@@ -283,6 +291,10 @@ internal class DefaultOnboardingTaskManager(
       )
       return null
     }
+    if (localServer == null) {
+      log.e("Attempted to get task state synchronously but localServer is null")
+      return null
+    }
     return localServer.getTaskStateDirectly(token)
   }
 
@@ -353,6 +365,10 @@ internal class DefaultOnboardingTaskManager(
       log.d(
         "Attempted to get task metadata synchronously but $token (${token.nodePackage}) is not running in same process ($nodePackage) "
       )
+      return null
+    }
+    if (localServer == null) {
+      log.e("Attempted to get task metadata synchronously but localServer is null")
       return null
     }
     if (!localServer.isSynchronousTask(token)) {
@@ -492,7 +508,11 @@ internal class DefaultOnboardingTaskManager(
     action: suspend OnboardingTaskService.() -> O,
   ): O {
     return try {
-      if (isTaskRunInSameComponent(token) && token.targetUserId == myUserHandle().identifier) {
+      if (
+        isTaskRunInSameComponent(token) &&
+          token.targetUserId == currentUserIdentifier &&
+          localServer != null
+      ) {
         log.v("Going through local server for same-process operation.")
         localServer.action()
       } else {
