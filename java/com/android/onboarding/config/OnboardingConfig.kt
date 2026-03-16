@@ -3,7 +3,6 @@ package com.android.onboarding.config
 import android.os.Parcelable
 import android.os.PersistableBundle
 import androidx.annotation.Keep
-import com.android.onboarding.config.workerforegroundpriority.WorkerForegroundPriorityConfig
 import com.android.onboarding.utils.StableEquality
 import com.android.onboarding.utils.persistable.Persistable
 import com.android.onboarding.utils.persistable.PersistableDeserializer
@@ -14,29 +13,18 @@ import kotlinx.parcelize.Parcelize
 /** A container for various onboarding related configurations. */
 @Parcelize
 @Keep
-data class OnboardingConfig(
-  val waitingScreenConfig: WaitingScreenConfig? = null,
-  val workerForegroundPriorityConfig: WorkerForegroundPriorityConfig? = null,
-) : Parcelable, Persistable, StableEquality {
+data class OnboardingConfig(val waitingScreenConfig: WaitingScreenConfig? = null) :
+  Parcelable, Persistable, StableEquality {
   override fun toPersistableBundle(): PersistableBundle =
-    PersistableBundle().apply {
-      putPersistable(KEY_WAITING_SCREEN_CONFIG, waitingScreenConfig)
-      putPersistable(KEY_WORKER_FOREGROUND_PRIORITY_CONFIG, workerForegroundPriorityConfig)
-    }
+    PersistableBundle().apply { putPersistable(KEY_WAITING_SCREEN_CONFIG, waitingScreenConfig) }
 
   companion object : PersistableDeserializer<OnboardingConfig> {
     const val KEY_WAITING_SCREEN_CONFIG = "waitingScreenConfig"
-    const val KEY_WORKER_FOREGROUND_PRIORITY_CONFIG = "workerForegroundPriorityConfig"
 
     override fun fromPersistableBundle(persistableBundle: PersistableBundle): OnboardingConfig =
       OnboardingConfig(
         waitingScreenConfig =
-          persistableBundle.getPersistable(KEY_WAITING_SCREEN_CONFIG, WaitingScreenConfig),
-        workerForegroundPriorityConfig =
-          persistableBundle.getPersistable(
-            KEY_WORKER_FOREGROUND_PRIORITY_CONFIG,
-            WorkerForegroundPriorityConfig,
-          ),
+          persistableBundle.getPersistable(KEY_WAITING_SCREEN_CONFIG, WaitingScreenConfig)
       )
 
     /**
@@ -58,12 +46,7 @@ data class OnboardingConfig(
       }
       val mergedWaitingScreenConfig =
         WaitingScreenConfig.merge(childConfig.waitingScreenConfig, parentConfig.waitingScreenConfig)
-      val mergedWorkerForegroundPriorityConfig =
-        WorkerForegroundPriorityConfig.merge(
-          childConfig.workerForegroundPriorityConfig,
-          parentConfig.workerForegroundPriorityConfig,
-        )
-      return OnboardingConfig(mergedWaitingScreenConfig, mergedWorkerForegroundPriorityConfig)
+      return OnboardingConfig(mergedWaitingScreenConfig)
     }
   }
 }
