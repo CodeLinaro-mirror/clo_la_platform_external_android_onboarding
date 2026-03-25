@@ -49,7 +49,7 @@ public class WizardScript
   private final List<WizardAction> actionList;
   private final Map<String, WizardAction> actions;
   private final int version;
-  @Nullable private OnboardingConfig config = null;
+  @Nullable private final OnboardingConfig config;
 
   private String customizedFlow = null;
   private Integer exitResultCode = null;
@@ -302,10 +302,6 @@ public class WizardScript
     }
 
     return action;
-  }
-
-  public void setConfig(@Nullable OnboardingConfig config) {
-    this.config = config;
   }
 
   @Nullable
