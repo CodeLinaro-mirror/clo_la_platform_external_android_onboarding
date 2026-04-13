@@ -33,7 +33,13 @@ enum class PrecalculationTrigger : PersistableEnum {
    */
   CONSENT_READY,
   /** Triggered at the very beginning of deferred setup. */
-  DEFERRED_SETUP_STARTED;
+  DEFERRED_SETUP_STARTED,
+  /** Triggered when the initial checkin is completed. */
+  INITIAL_CHECKIN_COMPLETE,
+  /** Triggered when the account checkin is completed. */
+  ACCOUNT_CHECKIN_COMPLETE,
+  /** Triggered when the account phenotype sync is completed. */
+  ACCOUNT_PHENOTYPE_SYNC_COMPLETE;
 
   override val id = name
 
