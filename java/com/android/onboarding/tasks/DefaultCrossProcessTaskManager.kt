@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.DeadObjectException
 import android.os.IBinder
@@ -330,6 +331,12 @@ private constructor(
       throw e
     } finally {
       if (
+        targetComponent.nodeComponent == "com.google.android.gms/smartdevice" &&
+          !isGmsSmartDeviceBinderFixAvailable()
+      ) {
+
+        Log.w(TAG, "Skip closing service connection: $this for smartdevice")
+      } else if (
         onboardingChanges.currentProcessSupportsChange(CLOSE_SERVICE_CONNECTION_AFTER_RPC_ID) &&
           onboardingChanges.componentSupportsChange(
             targetComponent.nodeComponent,
@@ -376,6 +383,18 @@ private constructor(
     listener.onConnectionClosed(this)
     this@OnboardingTaskManagerServiceConnection.service.value = null
     context.get()?.let(::safeUnbindService)
+  }
+
+  /** Checks if the SmartDevice binder fix cl/889342566 is available. */
+  private fun isGmsSmartDeviceBinderFixAvailable(): Boolean {
+    val context = context.get() ?: return false
+    var gmsVersion = 0
+    try {
+      gmsVersion = context.packageManager.getPackageInfo("com.google.android.gms", 0).versionCode
+    } catch (exception: PackageManager.NameNotFoundException) {
+      // No GMS shouldn't happen.
+    }
+    return gmsVersion >= 261430000 // y2026w14
   }
 
   companion object {
