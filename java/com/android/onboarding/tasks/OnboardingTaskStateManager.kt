@@ -12,6 +12,7 @@ import com.android.onboarding.versions.changes.STORE_TASK_STATES_CHANGE_ID
 import java.lang.System.identityHashCode
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
@@ -129,7 +130,11 @@ class OnboardingTaskStateManager(
         )
         .also {
           it.invokeOnClose { cause ->
-            Log.d(TAG, "Metadata channel closed with cause: $cause [$token]")
+            if (cause == null || cause is CancellationException) {
+              Log.d(TAG, "Metadata channel closed gracefully [$token]")
+            } else {
+              Log.w(TAG, "Metadata channel closed abruptly [$token]", cause)
+            }
           }
         }
   }
@@ -140,7 +145,13 @@ class OnboardingTaskStateManager(
    * @see [initMetadataChannel]
    */
   fun closeMetadataChannel(token: UniqueNodeRef) {
-    taskMetadataChannels.remove(token.asUniqueNodeRef())?.close()
+    val channel = taskMetadataChannels.remove(token.asUniqueNodeRef())
+    if (channel == null) {
+      Log.w(TAG, "Could not find the metadata channel to close. [$token]")
+    } else {
+      channel.close()
+      Log.v(TAG, "Closed the metadata channel. [$token]")
+    }
   }
 
   /**
@@ -152,8 +163,13 @@ class OnboardingTaskStateManager(
   fun emitMetadata(token: UniqueNodeRef, metadata: OnboardingMetadataStore) {
     // Pass by value, so that we get distinct objects when receiving after consecutive sends.
     val result = taskMetadataChannels[token.asUniqueNodeRef()]?.trySend(metadata.copy())
-    if (result?.isSuccess != true) {
-      Log.w(TAG, "Failed to emit metadata. result=$result [$token]")
+    val exception = result?.exceptionOrNull()
+    if (exception != null) {
+      Log.w(
+        TAG,
+        "Failed to emit metadata to a ${if(result.isClosed) "closed" else "open"} channel. [$token]",
+        exception,
+      )
     }
   }
 
@@ -176,8 +192,15 @@ class OnboardingTaskStateManager(
    *
    * @see [emitMetadata]
    */
-  fun observeMetadata(token: UniqueNodeRef): Flow<OnboardingMetadataStore>? =
-    taskMetadataChannels[token.asUniqueNodeRef()]?.receiveAsFlow()
+  fun observeMetadata(token: UniqueNodeRef): Flow<OnboardingMetadataStore>? {
+    val flow = taskMetadataChannels[token.asUniqueNodeRef()]?.receiveAsFlow()
+    if (flow == null) {
+      Log.w(TAG, "Could not find the metadata channel to observe. [$token]")
+    } else {
+      Log.v(TAG, "Found the metadata channel to observe. [$token]")
+    }
+    return flow
+  }
 
   /**
    * Gets a [Flow] of task state identified by [token], which emits updates each time it changes.
