@@ -39,17 +39,20 @@ import java.util.function.Supplier
 import kotlin.properties.ReadOnlyProperty
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toKotlinDuration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Implementation of [OnboardingTaskService] to manage all cross process requests related to task
@@ -396,28 +399,27 @@ class OnboardingTaskServiceServer(
     input: PersistableBundle,
     onStart: () -> Unit,
     onFinish: () -> Unit,
-  ): Job =
-    coroutineScope.launch {
-      logTaskStart(task, input)
-      onStart()
-      try {
-        // Execute the task and await its completion.
-        Log.v(TAG, "Starting task execution for node ${token.identity()}")
-        val taskState = task.execute(context = applicationContext, input = input)
-        Log.d(TAG, "Successfully executed task for node ${token.identity()}: state=$taskState")
+  ): Job = coroutineScope.launch {
+    logTaskStart(task, input)
+    onStart()
+    try {
+      // Execute the task and await its completion.
+      Log.v(TAG, "Starting task execution for node ${token.identity()}")
+      val taskState = task.execute(context = applicationContext, input = input)
+      Log.d(TAG, "Successfully executed task for node ${token.identity()}: state=$taskState")
 
-        // Update the tasksStates map with the actual task result after completion.
-        taskStateManager[token] = taskState
-        taskStateManager.flush()
-        logTaskCompletion(taskState)
-      } catch (e: Exception) {
-        Log.w(TAG, "Task execution for node ${token.identity()} failed.", e)
-        logTaskCompletion(taskStateManager[token], e)
-        if (e is CancellationException) throw e
-      } finally {
-        onFinish()
-      }
+      // Update the tasksStates map with the actual task result after completion.
+      taskStateManager[token] = taskState
+      taskStateManager.flush()
+      logTaskCompletion(taskState)
+    } catch (e: Exception) {
+      Log.w(TAG, "Task execution for node ${token.identity()} failed.", e)
+      logTaskCompletion(taskStateManager[token], e)
+      if (e is CancellationException) throw e
+    } finally {
+      onFinish()
     }
+  }
 
   /** Logs [task] start event to [OnboardingGraphLog]. */
   private fun logTaskStart(task: OnboardingTask<*, *, *>, input: PersistableBundle) {
@@ -529,8 +531,15 @@ class OnboardingTaskServiceServer(
     }
 
     taskStateManager[token] = state
-    taskStateManager.closeMetadataChannel(token)
-    task.onDestroy()
+    coroutineScope.launch {
+      withContext(NonCancellable) {
+        delay(
+          1.seconds
+        ) // Keep the metadata channel alive for a bit to allow for clients to read it.
+        taskStateManager.closeMetadataChannel(token)
+        task.onDestroy()
+      }
+    }
     return true
   }
 

@@ -4,10 +4,14 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.Intent.CATEGORY_DEFAULT
+import android.os.Bundle
+import com.android.onboarding.metadata.OnboardingMetadataStore
 import com.android.onboarding.pending.PendingContract
 import com.android.onboarding.utils.persistable.getPersistable
+import com.android.onboarding.utils.persistable.getPersistableMapWithLongKey
 import com.android.onboarding.utils.persistable.putPersistableExtra
 import com.android.onboarding.wizardmanager.actions.PersistableWizardResult
+import com.google.android.setupcompat.util.WizardManagerConstants.EXTRA_PENDING_ACTIVITY_METADATA
 import com.google.android.setupcompat.util.WizardManagerHelper
 import com.google.android.setupwizard.waiting.WaitingScreenArgument
 import com.google.android.setupwizard.waiting.WaitingScreenContract
@@ -104,10 +108,30 @@ abstract class SetupWizardOrchestratorContract :
       }
     }
 
-  override fun performExtractArgument(intent: Intent): OrchestratorArgument =
-    OrchestratorArgument(
-      extras =
-        intent.extras?.getPersistable(KEY_EXTRAS, WizardManagerExtras) ?: error("Missing extras"),
+  override fun performExtractArgument(intent: Intent): OrchestratorArgument {
+    val extras = Bundle(intent.extras ?: Bundle())
+    val directPendingActivityMetadata =
+      extras.getPersistableMapWithLongKey(EXTRA_PENDING_ACTIVITY_METADATA, OnboardingMetadataStore)
+        ?: emptyMap()
+    val wizardManagerExtras =
+      extras.getPersistable(KEY_EXTRAS, WizardManagerExtras) ?: error("Missing extras")
+
+    /**
+     * We need to do this song and dance since pendingActivityMetadata can appear in either
+     * `$.pendingActivityMetadata` and `$.extras.pendingActivityMetadata`.
+     *
+     * This is temporary change minimising the affected scope. We should replace this with proper
+     * setup wizard/manager extras management and encapsulation converging on a single location and
+     * implementing backwards compatibility in a single place.
+     */
+    val pendingActivityMetadata =
+      if (wizardManagerExtras.pendingActivityMetadata.size > directPendingActivityMetadata.size) {
+        wizardManagerExtras.pendingActivityMetadata
+      } else {
+        directPendingActivityMetadata
+      }
+    return OrchestratorArgument(
+      extras = wizardManagerExtras.copy(pendingActivityMetadata = pendingActivityMetadata),
       action =
         if (intent.hasExtra(KEY_RESULT)) {
           Action.ResultAction(
@@ -124,6 +148,7 @@ abstract class SetupWizardOrchestratorContract :
         },
       actionAlreadyExecuted = intent.getBooleanExtra(KEY_ACTION_ALREADY_EXECUTED, false),
     )
+  }
 
   private companion object {
     const val KEY_EXTRAS = "extras"

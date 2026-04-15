@@ -12,7 +12,6 @@ android_library {
         "IntentSerializerTest.kt",
         "Launch.kt",
         "OnboardingActivityApiContractTester.kt",
-        "TestAppCompatActivity.kt",
     ],
     static_libs: [
         "Robolectric_all-target",
