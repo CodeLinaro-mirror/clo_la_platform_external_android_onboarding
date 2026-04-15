@@ -6,6 +6,7 @@ import com.android.onboarding.versions.changes.Tags.NEXT
 import com.android.onboarding.versions.changes.Tags.P10_DVT
 import com.android.onboarding.versions.changes.Tags.P11_DVT
 import com.android.onboarding.versions.changes.Tags.P11_EVT
+import com.android.onboarding.versions.changes.Tags.P11_PVT
 
 const val USE_FRAGMENT_LOGIC = "use_fragment_logic"
 const val MOVE_TO_BACKGROUND = "move_to_background"
@@ -590,3 +591,13 @@ const val WIZARD_GRAPH_METADATA = 477196978L
   available = "2026-03-11",
 )
 const val ENABLE_ONBOARDING_CONFIG = 436783904L
+
+@ChangeId(
+  bugId = 408436303L,
+  owner = "catinglin ",
+  breaking = [],
+  changeRadius = ChangeRadius.SINGLE_COMPONENT,
+  tags = [P11_PVT, NEXT],
+  available = "2026-04-01",
+)
+const val ELIMINATE_GOOGLE_SERVICES_LOADING_SCREEN = 408436303L
