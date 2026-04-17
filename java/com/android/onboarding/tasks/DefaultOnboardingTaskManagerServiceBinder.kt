@@ -110,6 +110,7 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
         timeSource = timeSource,
       )
     checkNotNull(localOtm)
+    Log.i(TAG, "Component($component) initiated binder instance: $this")
   }
 
   val otm: OnboardingTaskManager by otm
@@ -632,7 +633,7 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
       TAG,
       "sendDataChunk#[$token] Receiving data chunk of id=$dataId chunk[${chunkIndex + 1}/$totalChunks]",
     )
-    val chunks = chunkDataMap.getOrDefault(dataId, MutableList(totalChunks) { ByteArray(0) })
+    val chunks = chunkDataMap[dataId] ?: MutableList(totalChunks) { ByteArray(0) }
     chunks[chunkIndex] = chunk
     chunkDataMap[dataId] = chunks
     val receivedChunksSize = chunks.filter { it.isNotEmpty() }.size
@@ -990,6 +991,7 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
       nodeId = nodeId,
       targetUserId = targetUserId,
       targetPackageName = targetPackageName,
+      timeout = timeout,
     )
   }
 

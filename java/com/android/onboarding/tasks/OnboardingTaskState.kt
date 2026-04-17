@@ -18,6 +18,9 @@ import com.android.onboarding.nodes.nodeId
 import com.android.onboarding.nodes.refersTo
 import com.android.onboarding.tasks.OnboardingTaskState.Companion.EXTRA_LAST_METADATA
 import com.android.onboarding.tasks.OnboardingTaskState.Companion.EXTRA_RESULT
+import com.android.onboarding.tasks.OnboardingTaskToken.Companion.EXTRA_COMPONENT
+import com.android.onboarding.tasks.OnboardingTaskToken.Companion.EXTRA_NODE
+import com.android.onboarding.tasks.OnboardingTaskToken.Companion.NAMESPACE
 import com.android.onboarding.utils.StableEquality
 import com.android.onboarding.utils.contentDeepEquals
 import com.android.onboarding.utils.datasplitter.getPendingDataIdentifier
@@ -30,6 +33,7 @@ import com.android.onboarding.utils.datasplitter.splitForTransaction
 import com.android.onboarding.utils.datasplitter.toPendingBundle
 import com.android.onboarding.utils.forceToString
 import com.android.onboarding.utils.generateHash
+import com.android.onboarding.utils.persistable.NullSafePersistableBundleExtensions.getPersistableBundleOrThrow
 import com.android.onboarding.utils.persistable.Persistable
 import com.android.onboarding.utils.persistable.PersistableDeserializer
 import com.android.onboarding.utils.persistable.getPersistable
@@ -57,8 +61,8 @@ sealed class OnboardingTaskState<out O> : UnresolvedOnboardingTaskState<O> {
   override fun toPersistableBundle(): PersistableBundle =
     PersistableBundle().also { bundle ->
       bundle.nodeId = nodeId
-      bundle.putString(OnboardingTaskToken.EXTRA_COMPONENT, nodeComponent)
-      bundle.putString(OnboardingTaskToken.EXTRA_NODE, nodeName)
+      bundle.putString(EXTRA_COMPONENT, nodeComponent)
+      bundle.putString(EXTRA_NODE, nodeName)
       bundle.putString(EXTRA_TYPE, type)
     }
 
@@ -103,8 +107,7 @@ sealed class OnboardingTaskState<out O> : UnresolvedOnboardingTaskState<O> {
     override val lastMetadata: OnboardingMetadataStore?,
   ) : OnboardingTaskState<O>() {
     /** The result of the completed task. */
-    @Suppress("UNCHECKED_CAST")
-    val result: O by lazy { resultBundle?.let(parser::encode) ?: null as O }
+    abstract val result: O?
 
     @InternalOnboardingApi
     override fun toPersistableBundle(): PersistableBundle =
@@ -130,7 +133,7 @@ sealed class OnboardingTaskState<out O> : UnresolvedOnboardingTaskState<O> {
     override val parser: Encoder<PersistableBundle, O>,
     override val nodeRef: NodeRef,
     override val nodeId: NodeId,
-    private val resultBundle: PersistableBundle?,
+    private val resultBundle: PersistableBundle,
     override val lastMetadata: OnboardingMetadataStore?,
   ) : Completed<O>(resultBundle, lastMetadata) {
     internal constructor(
@@ -141,21 +144,23 @@ sealed class OnboardingTaskState<out O> : UnresolvedOnboardingTaskState<O> {
       parser = parser,
       nodeRef = nodeRef,
       nodeId = bundle.nodeId,
-      resultBundle = bundle.getPersistableBundle(EXTRA_RESULT),
+      resultBundle = bundle.getPersistableBundleOrThrow(EXTRA_RESULT),
       lastMetadata = bundle.getPersistable(EXTRA_LAST_METADATA, OnboardingMetadataStore),
     )
 
     constructor(
       token: OnboardingTaskToken<O>,
-      result: O?,
+      result: O,
       lastMetadata: OnboardingMetadataStore? = null,
     ) : this(
       parser = token.resultDecoder,
       nodeRef = token,
       nodeId = token.nodeId,
-      resultBundle = result?.let(token.resultEncoder::encode),
+      resultBundle = token.resultEncoder.encode(result),
       lastMetadata = lastMetadata,
     )
+
+    override val result: O by lazy { parser.encode(resultBundle) }
 
     override val type: String = TYPE_SUCCESS
 
@@ -174,7 +179,9 @@ sealed class OnboardingTaskState<out O> : UnresolvedOnboardingTaskState<O> {
       Objects.hash(nodeComponent, nodeName, nodeId, resultBundle.generateHash())
 
     override fun toString() =
-      "OnboardingTaskState.Success(${identity()}, result=${resultBundle?.forceToString()}, lastMetadata=$lastMetadata)"
+      "OnboardingTaskState.Success(${identity()}," +
+        " result=${resultBundle.forceToString()}," +
+        " lastMetadata=$lastMetadata)"
   }
 
   /**
@@ -222,6 +229,8 @@ sealed class OnboardingTaskState<out O> : UnresolvedOnboardingTaskState<O> {
       lastMetadata = lastMetadata,
       errorMessage = errorMessage,
     )
+
+    override val result: O? by lazy { resultBundle?.let(parser::encode) }
 
     override val type: String = TYPE_FAILED
 
@@ -283,10 +292,10 @@ sealed class OnboardingTaskState<out O> : UnresolvedOnboardingTaskState<O> {
     internal const val TYPE_IN_PROGRESS = "InProgress"
     internal const val TYPE_SUCCESS = "Success"
     internal const val TYPE_FAILED = "Failed"
-    internal const val EXTRA_TYPE = "${OnboardingTaskToken.NAMESPACE}.TYPE"
-    internal const val EXTRA_ERROR = "${OnboardingTaskToken.NAMESPACE}.ERROR"
-    internal const val EXTRA_RESULT = "${OnboardingTaskToken.NAMESPACE}.RESULT"
-    internal const val EXTRA_LAST_METADATA = "${OnboardingTaskToken.NAMESPACE}.LAST_METADATA"
+    internal const val EXTRA_TYPE = "${NAMESPACE}.TYPE"
+    internal const val EXTRA_ERROR = "${NAMESPACE}.ERROR"
+    internal const val EXTRA_RESULT = "${NAMESPACE}.RESULT"
+    internal const val EXTRA_LAST_METADATA = "${NAMESPACE}.LAST_METADATA"
   }
 }
 
@@ -300,10 +309,10 @@ class ErasedOnboardingTaskState internal constructor(private val bundle: Persist
     get() = bundle.nodeId
 
   override val nodeName: String
-    get() = checkNotNull(bundle.getString(OnboardingTaskToken.EXTRA_NODE))
+    get() = checkNotNull(bundle.getString(EXTRA_NODE))
 
   override val nodeComponent: String
-    get() = checkNotNull(bundle.getString(OnboardingTaskToken.EXTRA_COMPONENT))
+    get() = checkNotNull(bundle.getString(EXTRA_COMPONENT))
 
   private val type: String
     get() = checkNotNull(bundle.getString(OnboardingTaskState.EXTRA_TYPE))

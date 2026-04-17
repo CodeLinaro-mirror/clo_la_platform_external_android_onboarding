@@ -38,7 +38,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.function.Supplier
 import kotlin.properties.ReadOnlyProperty
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.toKotlinDuration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -277,7 +277,7 @@ class OnboardingTaskServiceServer(
       token,
       onError = { Log.w(TAG, "Failure awaiting task completion for node ${token.identity()}", it) },
     ) {
-      Log.v(TAG, "awaitTaskCompletion($token)")
+      Log.d(TAG, "awaitTaskCompletion($token) with timeout: ${token.timeout}")
       taskPermissionManager.enforceCallerPermission(applicationContext)
 
       taskStateManager.restoreTaskStatesIfNecessary()
@@ -287,12 +287,16 @@ class OnboardingTaskServiceServer(
       // can't be resolved.
       val state =
         if (currentState.isCompleted) {
-          Log.v(TAG, "awaitTaskCompletion: Task($token) is already completed - $currentState")
+          Log.d(TAG, "awaitTaskCompletion: Task($token) is already completed - $currentState")
           currentState
         } else {
           // Waiting for task to complete.
           val taskExecution = taskStateManager.getTaskExecution(token)
           if (taskExecution != null) {
+            Log.d(
+              TAG,
+              "awaitTaskCompletion: Task($token) found in execution cache. Waiting for completion.",
+            )
             taskExecution.join()
             taskStateManager[token]
           } else {
@@ -300,12 +304,14 @@ class OnboardingTaskServiceServer(
             if (token.timeout == null) {
               Log.w(TAG, "awaitTaskCompletion: Task($token) does not have a timeout defined.")
             }
-            val timeoutDuration = token.timeout?.toKotlinDuration() ?: 30.seconds
+            // Valid for chained contract launches, as we don't want a timeout there.
+            // Set an arbitrary long timeout here just in case.
+            val timeoutDuration = token.timeout?.toKotlinDuration() ?: 15.minutes
             val pollingInterval = 50.milliseconds
             var timeLapsed = kotlin.time.Duration.ZERO
-            Log.v(
+            Log.d(
               TAG,
-              "awaitTaskCompletion: Task($token) not found in execution cache. Fallback to polling: timeoutDuration=$timeoutDuration pollingInterval=$pollingInterval",
+              "awaitTaskCompletion: Task($token) being polled for completion: timeoutDuration=$timeoutDuration pollingInterval=$pollingInterval",
             )
             while (!taskStateManager[token].isCompleted && timeLapsed < timeoutDuration) {
               delay(pollingInterval)
@@ -313,9 +319,9 @@ class OnboardingTaskServiceServer(
             }
             val state = taskStateManager[token]
             if (state.isCompleted) {
-              Log.v(
+              Log.d(
                 TAG,
-                "awaitTaskCompletion: Task($token) is now complete after polling for $timeoutDuration.",
+                "awaitTaskCompletion: Task($token) is now complete after polling for $timeLapsed.",
               )
               state
             } else {
@@ -329,7 +335,7 @@ class OnboardingTaskServiceServer(
             }
           }
         }
-      Log.v(TAG, "awaitTaskCompletion($token): Flushing before returning")
+      Log.d(TAG, "awaitTaskCompletion($token): Flushing before returning")
       taskStateManager.flush()
       // We resolve with token again even though we have already have <O> return type.
       // This ensures that even recovered ErasedOnboardingState still returns correct result types.
