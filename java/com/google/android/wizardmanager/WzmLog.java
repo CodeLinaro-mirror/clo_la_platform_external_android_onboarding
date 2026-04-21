@@ -62,7 +62,7 @@ public final class WzmLog {
   // Adjust stackLevel to correct for calling depth. When calling directly from robolectric,
   // use STACK_LEVEL - 2
   static String applyFormat(String message, String format, int stackLevel) {
-    if (format == null || format.length() == 0) {
+    if (format == null || format.isEmpty()) {
       return message;
     }
 
