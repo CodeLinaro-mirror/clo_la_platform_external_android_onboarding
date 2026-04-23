@@ -176,7 +176,7 @@ private class OnboardingTaskServiceClientImpl(
               },
             ),
           )
-        awaitClose { handle.close() }
+        awaitClose { handle?.close() }
       }
       .map(IPersistableBundleStream::await)
       .map(ErasedOnboardingTaskState::fromPersistableBundle)
@@ -214,7 +214,7 @@ private class OnboardingTaskServiceClientImpl(
               },
             ),
           )
-        awaitClose { handle.close() }
+        awaitClose { handle?.close() }
       }
       .map(IPersistableBundleStream::await)
       .map(OnboardingMetadataStore::fromPersistableBundle)
