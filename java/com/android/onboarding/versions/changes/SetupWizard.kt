@@ -31,7 +31,6 @@ const val UX_DVT_IMPROVEMENTS_AND_BUG_FIXES = 392794832L
   changeRadius = ChangeRadius.MULTI_COMPONENT,
   tags = [ELIMINATE_LOADING],
   available = "2024-12-20",
-  released = "2026-01-01",
 )
 const val JOINED_UP_LOADING = 390215035L
 
