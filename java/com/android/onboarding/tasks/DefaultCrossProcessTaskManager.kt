@@ -31,13 +31,19 @@ import com.android.onboarding.versions.changes.CHANGE_ID_ASYNC_TASK_SERVER
 import com.android.onboarding.versions.changes.CLOSE_SERVICE_CONNECTION_AFTER_RPC_ID
 import com.google.errorprone.annotations.CanIgnoreReturnValue
 import java.lang.ref.WeakReference
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.function.Supplier
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.job
 
 private const val TAG = "DefaultCrossProcessTaskManager"
 
@@ -296,7 +302,7 @@ private constructor(
 
   override fun onServiceDisconnected(name: ComponentName?) {
     Log.i(TAG, "Service disconnected: $name instance=$this")
-    this@OnboardingTaskManagerServiceConnection.service.value = null
+    cleanService()
     listener.onServiceDisconnected()
   }
 
@@ -315,7 +321,8 @@ private constructor(
     ref: UniqueNodeRef,
     onError: (OnboardingTaskServiceException) -> Unit,
     action: suspend (service: OnboardingTaskServiceClient) -> R,
-  ): R =
+  ): R = coroutineScope {
+    synchronized(jobs) { jobs.add(coroutineContext.job) }
     try {
       val server = service.filterNotNull().first()
       action(server)
@@ -328,7 +335,16 @@ private constructor(
     } catch (e: OnboardingTaskServiceServerException) {
       onError(e)
       throw e
+    } catch (e: CancellationException) {
+      val merged =
+        if (e.message == CONNECTION_CLOSED_ERROR) {
+          OnboardingTaskServiceClientException(ref, e).also(onError)
+        } else {
+          e
+        }
+      throw merged
     } finally {
+      synchronized(jobs) { jobs.remove(coroutineContext.job) }
       if (targetComponent.nodeComponent == "com.google.android.gms/smartdevice") {
 
         Log.w(TAG, "Skip closing service connection: $this for smartdevice")
@@ -342,6 +358,7 @@ private constructor(
         closeRef(ref)
       }
     }
+  }
 
   /**
    * Decreases the service usage for [ref]. Close the corresponding service connection if there's no
@@ -381,7 +398,21 @@ private constructor(
     context.get()?.let(::safeUnbindService)
   }
 
+  private val jobs = Collections.synchronizedList(mutableListOf<Job>())
+
+  private fun cleanService() {
+    synchronized(jobs) {
+      for (job in jobs) {
+        job.cancel(CONNECTION_CLOSED_ERROR)
+      }
+      jobs.clear()
+      this@OnboardingTaskManagerServiceConnection.service.value = null
+    }
+  }
+
   companion object {
+    private const val CONNECTION_CLOSED_ERROR = "Service connection closed"
+
     /**
      * Construct and bind the [OnboardingTaskManagerServiceConnection].
      *
