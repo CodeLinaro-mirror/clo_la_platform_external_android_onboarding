@@ -437,16 +437,6 @@ const val SUW_TASK_FAILURE_CALLBACK_FOR_AUTH_HACK_CHANGE_ID = 415074459L
 const val PERSIST_ACCOUNTS_SNAPSHOT = 401476658L
 
 @ChangeId(
-  bugId = 436772442L,
-  owner = "tmfang",
-  breaking = [],
-  tags = [P11_EVT, NEXT],
-  changeRadius = ChangeRadius.SINGLE_COMPONENT,
-  available = "2025-12-25",
-)
-const val WIZARD_SCRIPT_SUPPORTS_TASK_ACTION = 436772442L
-
-@ChangeId(
   bugId = 410554685L,
   owner = "eliselliott",
   breaking = [],
