@@ -138,51 +138,35 @@ class DefaultCrossProcessTaskManager(
   }
 
   override fun <O> observeTaskState(token: OnboardingTaskToken<O>): Flow<OnboardingTaskState<O>> {
-    val service = prepareService(token)
     return flow {
-      val clientFlow =
-        service.execute(
-          token,
-          onError = {
-            Log.w(TAG, "observeTaskState#Task service died for token ${token.identity()}", it)
-          },
-        ) {
-          it.observeTaskState(token)
-        }
-      try {
-        clientFlow.collect {
+      val service = prepareService(token)
+      service.execute(
+        token,
+        onError = {
+          Log.w(TAG, "observeTaskState#Task service died for token ${token.identity()}", it)
+        },
+      ) { client ->
+        client.observeTaskState(token).collect {
           Log.d(TAG, "observeTaskState#onChange [$token] state=$it")
           emit(it)
         }
-      } catch (e: DeadObjectException) {
-        val clientException = OnboardingTaskServiceClientException(token, e, ERROR_SERVICE_DIED)
-        Log.w(TAG, "Task service died while observing task state!", clientException)
-        throw clientException
       }
     }
   }
 
   override fun observeTaskMetadata(token: OnboardingTaskToken<*>): Flow<OnboardingMetadataStore> {
-    val service = prepareService(token)
     return flow {
-      val clientFlow =
-        service.execute(
-          token,
-          onError = {
-            Log.w(TAG, "observeTaskMetadata#Task service died for token ${token.identity()}", it)
-          },
-        ) {
-          it.observeTaskMetadata(token)
-        }
-      try {
-        clientFlow.collect {
+      val service = prepareService(token)
+      service.execute(
+        token,
+        onError = {
+          Log.w(TAG, "observeTaskMetadata#Task service died for token ${token.identity()}", it)
+        },
+      ) { client ->
+        client.observeTaskMetadata(token).collect {
           Log.d(TAG, "observeTaskMetadata#onChange [$token] metadataStore=$it")
           emit(it)
         }
-      } catch (e: DeadObjectException) {
-        val clientException = OnboardingTaskServiceClientException(token, e, ERROR_SERVICE_DIED)
-        Log.w(TAG, "Task service died while observing task metadata!", clientException)
-        throw clientException
       }
     }
   }
