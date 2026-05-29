@@ -3,6 +3,7 @@ package com.google.android.wizardmanager
 import android.os.Parcel
 import android.os.Parcelable
 import android.os.PersistableBundle
+import androidx.annotation.Keep
 import com.android.onboarding.utils.StableEquality
 import com.android.onboarding.utils.persistable.Persistable
 import com.android.onboarding.utils.persistable.putPersistableList
@@ -13,6 +14,7 @@ import java.util.Objects
  *
  * A dependency can be a single action ID, or a logical group (ALL_OF, ANY_OF) containing children.
  */
+@Keep
 class WizardActionDependency
 private constructor(val type: Type, val actionId: String?, children: List<WizardActionDependency>) :
   Parcelable, Persistable, StableEquality {
