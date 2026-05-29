@@ -116,7 +116,6 @@ class OnboardingTaskServiceServer(
   override suspend fun startTask(token: OnboardingTaskToken<*>, input: PersistableBundle) =
     executeServerAction(token, onError = { logTaskCompletion(taskStateManager[token]) }) {
       Log.v(TAG, "startTask[$token]")
-      taskPermissionManager.enforceCallerPermission(applicationContext)
       val task = createTask(token)
       taskStateManager.initMetadataChannel(token)
 
@@ -150,7 +149,6 @@ class OnboardingTaskServiceServer(
   override suspend fun <O> getTaskState(token: OnboardingTaskToken<O>): OnboardingTaskState<O> =
     executeServerAction(token) {
       Log.d(TAG, "Getting task state for node ${token.identity()}")
-      taskPermissionManager.enforceCallerPermission(applicationContext)
       taskStateManager.restoreTaskStatesIfNecessary()
       taskStateManager[token]
     }
@@ -186,7 +184,6 @@ class OnboardingTaskServiceServer(
           token,
           onError = { Log.w(TAG, "Failure observing task state for node ${token.identity()}", it) },
         ) {
-          taskPermissionManager.enforceCallerPermission(applicationContext)
           taskStateManager.restoreTaskStatesIfNecessary()
 
           val currentState = taskStateManager[token]
@@ -217,7 +214,6 @@ class OnboardingTaskServiceServer(
       token,
       onError = { Log.w(TAG, "Failure getting task metadata for node ${token.identity()}", it) },
     ) {
-      taskPermissionManager.enforceCallerPermission(applicationContext)
       taskStateManager.getMetadata(token)
     }
 
@@ -229,7 +225,6 @@ class OnboardingTaskServiceServer(
             Log.w(TAG, "Failure observing task metadata for node ${token.identity()}", it)
           },
         ) {
-          taskPermissionManager.enforceCallerPermission(applicationContext)
           taskStateManager.restoreTaskStatesIfNecessary()
 
           val initialState = taskStateManager[token]
@@ -259,7 +254,6 @@ class OnboardingTaskServiceServer(
       token,
       onError = { Log.w(TAG, "Failure interrupting task for node ${token.identity()}", it) },
     ) {
-      taskPermissionManager.enforceCallerPermission(applicationContext)
       Log.w(TAG, "Interrupting node ${token.identity()} with reason $reason")
       val task = taskStateManager.getTaskInstance(token)
       if (task == null) {
@@ -281,7 +275,6 @@ class OnboardingTaskServiceServer(
       onError = { Log.w(TAG, "Failure awaiting task completion for node ${token.identity()}", it) },
     ) {
       Log.d(TAG, "awaitTaskCompletion($token) with timeout: ${token.timeout}")
-      taskPermissionManager.enforceCallerPermission(applicationContext)
 
       taskStateManager.restoreTaskStatesIfNecessary()
       val currentState: OnboardingTaskState<O> = taskStateManager[token]

@@ -1,6 +1,7 @@
 package com.android.onboarding.tasks
 
 import android.content.Context
+import android.os.Binder
 import android.os.PersistableBundle
 import androidx.annotation.VisibleForTesting
 import com.android.onboarding.contracts.OnboardingActivityApiContract
@@ -182,9 +183,11 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
     input: IPersistableBundleStream,
     callback: IUnitCallback,
   ) {
+    val callingUid = Binder.getCallingUid()
     supervised("startTaskAsync") {
       var eToken: ErasedOnboardingTaskToken? = null
       try {
+        taskPermissionManager.enforceCallerPermission(applicationContext, callingUid)
         eToken = token.asPersistable(ErasedOnboardingTaskToken)
         startTaskAsync(eToken, input.await())
         callback.onSuccess()
@@ -199,9 +202,11 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
     server.startTask(token.resolveWithLimitedAccess(), input)
 
   override fun getTaskStateAsync(token: IPersistableBundleStream, callback: IResultCallback) {
+    val callingUid = Binder.getCallingUid()
     supervised("getTaskStateAsync") {
       var eToken: ErasedOnboardingTaskToken? = null
       try {
+        taskPermissionManager.enforceCallerPermission(applicationContext, callingUid)
         eToken = token.asPersistable(ErasedOnboardingTaskToken)
         val state = getTaskStateAsync(eToken)
         callback.onSuccess(PersistableBundleStream(state))
@@ -219,10 +224,12 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
     token: IPersistableBundleStream,
     observer: IObserver,
   ): IObserverHandle {
+    val callingUid = Binder.getCallingUid()
     val job =
       supervised("observeTaskState") {
         var eToken: ErasedOnboardingTaskToken? = null
         try {
+          taskPermissionManager.enforceCallerPermission(applicationContext, callingUid)
           eToken = token.asPersistable(ErasedOnboardingTaskToken)
           observeTaskState(eToken).map(::PersistableBundleStream).collect(observer::onChange)
         } catch (e: Exception) {
@@ -240,9 +247,11 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
     server.observeTaskState(token.resolveWithLimitedAccess())
 
   override fun getTaskMetadataAsync(token: IPersistableBundleStream, callback: IResultCallback) {
+    val callingUid = Binder.getCallingUid()
     supervised("getTaskMetadataAsync") {
       var eToken: ErasedOnboardingTaskToken? = null
       try {
+        taskPermissionManager.enforceCallerPermission(applicationContext, callingUid)
         eToken = token.asPersistable(ErasedOnboardingTaskToken)
         val metadata = getTaskMetadataAsync(eToken)
         callback.onSuccess(PersistableBundleStream(metadata))
@@ -260,10 +269,12 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
     token: IPersistableBundleStream,
     observer: IObserver,
   ): IObserverHandle {
+    val callingUid = Binder.getCallingUid()
     val job =
       supervised("observeTaskMetadata") {
         var eToken: ErasedOnboardingTaskToken? = null
         try {
+          taskPermissionManager.enforceCallerPermission(applicationContext, callingUid)
           eToken = token.asPersistable(ErasedOnboardingTaskToken)
           observeTaskMetadata(eToken).map(::PersistableBundleStream).collect(observer::onChange)
         } catch (e: Exception) {
@@ -284,9 +295,11 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
     reason: IPersistableBundleStream,
     callback: IUnitCallback,
   ) {
+    val callingUid = Binder.getCallingUid()
     supervised("interruptTaskAsync") {
       var eToken: ErasedOnboardingTaskToken? = null
       try {
+        taskPermissionManager.enforceCallerPermission(applicationContext, callingUid)
         eToken = token.asPersistable(ErasedOnboardingTaskToken)
         interruptTaskAsync(eToken, reason.asPersistable(InterruptReason))
         callback.onSuccess()
@@ -304,9 +317,11 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
     token: IPersistableBundleStream,
     callback: IResultCallback,
   ) {
+    val callingUid = Binder.getCallingUid()
     supervised("awaitTaskCompletionAsync") {
       var eToken: ErasedOnboardingTaskToken? = null
       try {
+        taskPermissionManager.enforceCallerPermission(applicationContext, callingUid)
         eToken = token.asPersistable(ErasedOnboardingTaskToken)
         val state = server.awaitTaskCompletion(eToken.resolveWithLimitedAccess())
         callback.onSuccess(PersistableBundleStream(state))
@@ -323,10 +338,12 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
   @CanIgnoreReturnValue
   override fun startTask(token: ErasedOnboardingTaskToken, bundle: PersistableBundle): Boolean {
     Log.d(TAG, "startTask[$token]")
+    val callingUid = Binder.getCallingUid()
 
     if (onboardingChanges.currentProcessSupportsChange(CHANGE_ID_ASYNC_TASK_SERVER)) {
       return runBlocking(coroutineScope.coroutineContext) {
         try {
+          taskPermissionManager.enforceCallerPermission(applicationContext, callingUid)
           startTaskAsync(token, getFullBundle(bundle))
           true
         } catch (e: Exception) {
@@ -336,7 +353,7 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
         }
       }
     }
-    taskPermissionManager.enforceCallerPermission(applicationContext)
+    taskPermissionManager.enforceCallerPermission(applicationContext, callingUid)
     val fullBundle = getFullBundle(bundle)
     return try {
       val task = createAndInitTask(token)
@@ -355,13 +372,17 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
   @Deprecated("Use getTaskStateWithCallback which supports restoring task states from disk.")
   override fun getTaskState(token: ErasedOnboardingTaskToken): ErasedOnboardingTaskState {
     Log.d(TAG, "getTaskState token=$token")
+    val callingUid = Binder.getCallingUid()
 
     if (onboardingChanges.currentProcessSupportsChange(CHANGE_ID_ASYNC_TASK_SERVER)) {
       val state =
-        runBlocking(coroutineScope.coroutineContext) { getTaskStateAsync(token).toErased() }
+        runBlocking(coroutineScope.coroutineContext) {
+          taskPermissionManager.enforceCallerPermission(applicationContext, callingUid)
+          getTaskStateAsync(token).toErased()
+        }
       return getTaskStateWithLargeDataHandling(state)
     }
-    taskPermissionManager.enforceCallerPermission(applicationContext)
+    taskPermissionManager.enforceCallerPermission(applicationContext, callingUid)
     val state =
       try {
           getTaskStateUnsafe(token)
@@ -378,15 +399,16 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
     token: ErasedOnboardingTaskToken,
     listener: IGetTaskStateListener,
   ) {
+    val callingUid = Binder.getCallingUid()
 
     supervised("getTaskStateWithCallback") {
       try {
+        taskPermissionManager.enforceCallerPermission(applicationContext, callingUid)
         val state =
           if (onboardingChanges.currentProcessSupportsChange(CHANGE_ID_ASYNC_TASK_SERVER)) {
             getTaskStateAsync(token)
           } else {
             Log.d(TAG, "getTaskStateWithCallback token=$token")
-            taskPermissionManager.enforceCallerPermission(applicationContext)
             taskStateManager.restoreTaskStatesIfNecessary()
             getTaskStateUnsafe(token)
           }
@@ -404,10 +426,12 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
   // to poll for metadata changes. See b/419393232.
   @Deprecated("Use getTaskMetadataAsync", ReplaceWith("getTaskMetadataAsync"))
   override fun getTaskMetadata(token: ErasedOnboardingTaskToken): PersistableBundle {
+    val callingUid = Binder.getCallingUid()
 
     if (onboardingChanges.currentProcessSupportsChange(CHANGE_ID_ASYNC_TASK_SERVER)) {
       return runBlocking(coroutineScope.coroutineContext) {
         try {
+          taskPermissionManager.enforceCallerPermission(applicationContext, callingUid)
           val metadata = getTaskMetadataAsync(token).toPersistableBundle()
           getPersistableBundleWithLargeDataHandling(metadata)
         } catch (e: Exception) {
@@ -417,7 +441,7 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
         }
       }
     }
-    taskPermissionManager.enforceCallerPermission(applicationContext)
+    taskPermissionManager.enforceCallerPermission(applicationContext, callingUid)
     val metadata =
       try {
         getTaskMetadataUnsafe(token).toPersistableBundle()
@@ -441,10 +465,12 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
 
   @Deprecated("Use interruptTaskAsync", ReplaceWith("interruptTaskAsync"))
   override fun interrupt(token: ErasedOnboardingTaskToken, reason: PersistableBundle) {
+    val callingUid = Binder.getCallingUid()
 
     if (onboardingChanges.currentProcessSupportsChange(CHANGE_ID_ASYNC_TASK_SERVER)) {
       return runBlocking(coroutineScope.coroutineContext) {
         try {
+          taskPermissionManager.enforceCallerPermission(applicationContext, callingUid)
           interruptTaskAsync(token, InterruptReason.fromPersistableBundle(reason))
         } catch (e: Exception) {
           Log.w(TAG, "Failed to interrupt task for $token", e)
@@ -452,7 +478,7 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
         }
       }
     }
-    taskPermissionManager.enforceCallerPermission(applicationContext)
+    taskPermissionManager.enforceCallerPermission(applicationContext, callingUid)
     val parsedReason = InterruptReason.fromPersistableBundle(reason)
     supervised("interrupt") {
       Log.w(TAG, "got interrupt for ${token.identity()} with reason $reason")
@@ -474,10 +500,12 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
     token: ErasedOnboardingTaskToken,
     listener: IOnboardingTaskManagerServiceListener,
   ) {
+    val callingUid = Binder.getCallingUid()
 
     if (onboardingChanges.currentProcessSupportsChange(CHANGE_ID_ASYNC_TASK_SERVER)) {
       supervised("waitForCompleted") {
         try {
+          taskPermissionManager.enforceCallerPermission(applicationContext, callingUid)
           val state = server.awaitTaskCompletion(token.resolveWithLimitedAccess()).toErased()
           listener.onTaskCompleted(
             getTaskStateWithLargeDataHandling(state),
@@ -497,7 +525,7 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
       return
     }
     Log.d(TAG, "waitForCompleted token=$token")
-    taskPermissionManager.enforceCallerPermission(applicationContext)
+    taskPermissionManager.enforceCallerPermission(applicationContext, callingUid)
 
     supervised("waitForCompleted") {
       taskStateManager.restoreTaskStatesIfNecessary()
@@ -536,10 +564,12 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
     token: ErasedOnboardingTaskToken,
     listener: IOnboardingTaskManagerServiceListener,
   ) {
+    val callingUid = Binder.getCallingUid()
 
     if (onboardingChanges.currentProcessSupportsChange(CHANGE_ID_ASYNC_TASK_SERVER)) {
       supervised("listenForTaskMetadataChanges") {
         try {
+          taskPermissionManager.enforceCallerPermission(applicationContext, callingUid)
           // Ugly, but we need to do it to be consistent with legacy behaviour
           val currentState = server.getTaskState(token.resolveWithLimitedAccess()).toErased()
           if (currentState.isCompleted) {
@@ -567,7 +597,7 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
       }
       return
     }
-    taskPermissionManager.enforceCallerPermission(applicationContext)
+    taskPermissionManager.enforceCallerPermission(applicationContext, callingUid)
 
     supervised("listenForTaskMetadataChanges") {
       taskStateManager.restoreTaskStatesIfNecessary()
@@ -628,7 +658,7 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
       Log.w(TAG, "Feature SEND_LARGE_DATA_IN_CHUNKS_CHANGE_ID is not enabled.")
       return false
     }
-    taskPermissionManager.enforceCallerPermission(applicationContext)
+    taskPermissionManager.enforceCallerPermission(applicationContext, Binder.getCallingUid())
     Log.d(
       TAG,
       "sendDataChunk#[$token] Receiving data chunk of id=$dataId chunk[${chunkIndex + 1}/$totalChunks]",
@@ -658,7 +688,7 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
       Log.w(TAG, "Feature SEND_LARGE_DATA_IN_CHUNKS_CHANGE_ID is not enabled.")
       return ByteArray(0)
     }
-    taskPermissionManager.enforceCallerPermission(applicationContext)
+    taskPermissionManager.enforceCallerPermission(applicationContext, Binder.getCallingUid())
     Log.d(TAG, "Fetching data chunk. id=$dataId [${chunkIndex + 1}/$totalChunks]")
     return chunkDataMap[dataId]?.get(chunkIndex) ?: error("can't fetch data chunk")
   }
@@ -798,30 +828,29 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
     input: PersistableBundle,
     token: OnboardingTaskToken<*>,
     keepAliveToken: AutoCloseable,
-  ): Deferred<Unit> =
-    coroutineScope.async {
-      Log.d(TAG, "executeTask#Flushing InProgress state before executing the task.")
-      taskStateManager.flush()
+  ): Deferred<Unit> = coroutineScope.async {
+    Log.d(TAG, "executeTask#Flushing InProgress state before executing the task.")
+    taskStateManager.flush()
 
-      logStartTask(task, token, input)
-      Log.d(TAG, "executeTask#start[$token]")
-      try {
-        // Execute the task and await its completion.
-        val taskState = task.execute(context = applicationContext, input = input)
-        Log.d(TAG, "executeTask#end[$token] taskState=$taskState")
+    logStartTask(task, token, input)
+    Log.d(TAG, "executeTask#start[$token]")
+    try {
+      // Execute the task and await its completion.
+      val taskState = task.execute(context = applicationContext, input = input)
+      Log.d(TAG, "executeTask#end[$token] taskState=$taskState")
 
-        // Update the tasksStates map with the actual task result after completion.
-        taskStateManager[token] = taskState
-        logCompleteTask(token, taskState)
-      } catch (e: RuntimeException) {
-        Log.w(TAG, "executeTask#Caught RuntimeException during task execution", e)
-        logCompleteTask(token, taskStateManager[token], e)
-      } finally {
-        keepAliveToken.close()
-        taskStateManager.closeMetadataChannel(token)
-        task.onDestroy()
-      }
+      // Update the tasksStates map with the actual task result after completion.
+      taskStateManager[token] = taskState
+      logCompleteTask(token, taskState)
+    } catch (e: RuntimeException) {
+      Log.w(TAG, "executeTask#Caught RuntimeException during task execution", e)
+      logCompleteTask(token, taskStateManager[token], e)
+    } finally {
+      keepAliveToken.close()
+      taskStateManager.closeMetadataChannel(token)
+      task.onDestroy()
     }
+  }
 
   /**
    * Creates a new task for [token], replacing any existing tasks which were running for the same
