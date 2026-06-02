@@ -591,3 +591,13 @@ const val ENABLE_ONBOARDING_CONFIG = 436783904L
   available = "2026-04-01",
 )
 const val ELIMINATE_GOOGLE_SERVICES_LOADING_SCREEN = 408436303L
+
+@ChangeId(
+  bugId = 517719182L,
+  owner = "hanksheng",
+  breaking = [],
+  changeRadius = ChangeRadius.SINGLE_COMPONENT,
+  tags = [P11_PVT, NEXT],
+  available = "2026-06-01",
+)
+const val ENABLE_ACE_ACTIVITY_PRECALCULATION = 517719182L
