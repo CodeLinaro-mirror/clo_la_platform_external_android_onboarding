@@ -39,6 +39,12 @@ data class OnboardingConfig(
           ),
       )
 
+    /** Merges [configs] into the last element (child) starting from the first element (parents). */
+    fun merge(configs: Iterable<OnboardingConfig?>): OnboardingConfig? =
+      configs.reduceOrNull { parent, child ->
+        merge(childConfig = child, parentConfig = parent)
+      }
+
     /**
      * Merge this config with a parent config.
      *
