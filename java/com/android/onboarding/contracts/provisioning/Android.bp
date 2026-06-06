@@ -1,17 +1,42 @@
+// Generated file - DO NOT EDIT!
 package {
     default_applicable_licenses: ["Android-Apache-2.0"],
 }
 
 android_library {
     name: "android_onboarding.contracts.provisioning",
-    manifest: ":android_onboarding.AndroidManifest",
-    srcs: [
-        "*.kt",
+    visibility: [
+        "//visibility:public",
     ],
-    dont_merge_manifests: true,
+    srcs: [
+        "ACTIONS.kt",
+        "CustomUserConsentDetails.kt",
+        "EXTRAS.kt",
+        "FLAGS.kt",
+        "GetOemProvisioningCustomizationsContract.kt",
+        "GetOemProvisioningCustomizationsInput.kt",
+        "LocalizationOverrides.kt",
+        "OemProvisioningCustomizations.kt",
+        "ProvisioningDisclaimer.kt",
+        "ProvisioningMode.kt",
+        "ProvisioningTrigger.kt",
+        "RESULTS.kt",
+    ],
     static_libs: [
+        "android_onboarding.common",
+        "android_onboarding.contracts.annotations",
+        "android_onboarding.metadata",
+        "android_onboarding.tasks.OnboardingTaskContract",
+        "android_onboarding.utils.equality",
+        "android_onboarding.utils.logging",
+        "android_onboarding.utils.persistable",
         "androidx.annotation_annotation",
+        "androidx.core_core",
         "setupcompat",
     ],
-    platform_apis: true,
+    sdk_version: "system_current",
+    dont_merge_manifests: true,
+    manifest: ":android_onboarding.AndroidManifest",
+    min_sdk_version: "23",
+    target_sdk_version: "36",
 }

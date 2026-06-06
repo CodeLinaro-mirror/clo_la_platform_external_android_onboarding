@@ -1,43 +1,29 @@
 package com.android.onboarding.flags
 
-import android.os.SystemProperties
+import android.os.Build
+import java.time.Duration
 
 /** A default implementation of [OnboardingFlagsProvider] using system property. */
+@Deprecated(
+  "Should not be used anymore as all flags managed by default implementation are now static." +
+    "Prefer using OnboardingChanges instead."
+)
 class DefaultOnboardingFlagsProvider : OnboardingFlagsProvider {
-  override val isContractEnabled: Boolean
-    get() =
-      SystemProperties.getBoolean("$SYSTEM_PROPERTY_NAMESPACE.$FEATURE_CONTRACT_ENABLED", false)
-  override val isNodeLoggingEnabled: Boolean
-    get() =
-      SystemProperties.getBoolean("$SYSTEM_PROPERTY_NAMESPACE.$FEATURE_NODE_LOGGING_ENABLED", false)
-  override val isUiLoggingEnabled: Boolean
-    get() = true
-
-  override val isDimensionLoggingEnabled: Boolean
-    get() =
-      SystemProperties.getBoolean(
-        "$SYSTEM_PROPERTY_NAMESPACE.$FEATURE_DIMENSION_LOGGING_ENABLED",
-        false,
-      )
-
-  override val isDebug: Boolean
-    get() = SystemProperties.getBoolean("$SYSTEM_PROPERTY_NAMESPACE.$FEATURE_DEBUG_ENABLED", false)
-
-  override val shouldVisualiseNodeTransitionsInLogcat: Boolean
-    get() =
-      SystemProperties.getBoolean(
-        "$SYSTEM_PROPERTY_NAMESPACE.$FEATURE_VISUALISE_TRANSITIONS",
-        false,
-      ) || isDebug
-
-  companion object {
-    // The key length has to be less that 31 characters (<18 if excluding namespace)
-    const val SYSTEM_PROPERTY_NAMESPACE = "aoj.feature"
-    private const val FEATURE_CONTRACT_ENABLED = "contract"
-    private const val FEATURE_NODE_LOGGING_ENABLED = "node_logging"
-    private const val FEATURE_DEBUG_ENABLED = "debug"
-    private const val FEATURE_UI_LOGGING_ENABLED = "ui_logging"
-    private const val FEATURE_VISUALISE_TRANSITIONS = "vis_transitions"
-    private const val FEATURE_DIMENSION_LOGGING_ENABLED = "dimension_logging"
-  }
+  private val isDebugOr35: Boolean =
+    Build.TYPE == "userdebug" || Build.TYPE == "eng" || Build.VERSION.SDK_INT >= 35
+  override val isDebug: Boolean = false
+  override val isContractEnabled: Boolean = isDebugOr35
+  override val isNodeLoggingEnabled: Boolean = isDebugOr35
+  override val shouldVisualiseNodeTransitionsInLogcat: Boolean = isDebugOr35
+  override val isStableEnvironmentEnabled: Boolean = isDebugOr35
+  override val stableEnvironmentAutoRemovalDelay: Duration = Duration.ofSeconds(300)
+  override val stableEnvironmentRetryInitialDelay: Duration = Duration.ofSeconds(3)
+  override val stableEnvironmentRetryMultiplier: Double = 1.5
+  override val stableEnvironmentNumOfRetries: Int = 3
+  // --- GIL ---
+  override val isActivityMetadataLoggingEnabled: Boolean = false
+  override val isUiLoggingEnabled: Boolean = true
+  override val isDimensionLoggingEnabled: Boolean = false
+  override val isNodeInvocationGilEnabled: Boolean = false
+  override val isProfileTypeInCommonEventMetadataEnabled: Boolean = false
 }

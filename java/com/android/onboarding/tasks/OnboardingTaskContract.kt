@@ -1,12 +1,30 @@
 package com.android.onboarding.tasks
 
-import android.content.Intent
 import android.os.PersistableBundle
-import android.util.Log
-import androidx.annotation.VisibleForTesting
+import com.android.onboarding.contracts.annotations.InternalOnboardingApi
+import com.android.onboarding.contracts.annotations.InterruptReason
 import com.android.onboarding.contracts.annotations.OnboardingNode
-import com.android.onboarding.contracts.annotations.OnboardingNodeMetadata
-import com.google.errorprone.annotations.CanIgnoreReturnValue
+import com.android.onboarding.contracts.annotations.asNodeRef
+import com.android.onboarding.encoding.Encoder
+import com.android.onboarding.nodes.EXTRA_ONBOARDING_NODE_ID
+import com.android.onboarding.nodes.NodeRef
+import com.android.onboarding.nodes.OnboardingEvent
+import com.android.onboarding.nodes.OnboardingGraphLog
+import com.android.onboarding.nodes.UNKNOWN_NODE_ID
+import com.android.onboarding.pending.BackgroundLaunchable.Companion.prepareBindingIntent
+import com.android.onboarding.pending.PendingContract
+import com.android.onboarding.pending.PendingTaskContract
+import com.android.onboarding.tasks.OnboardingTaskToken.Companion.EXTRA_COMPONENT
+import com.android.onboarding.tasks.OnboardingTaskToken.Companion.EXTRA_NODE
+import com.android.onboarding.utils.generateHash
+import com.android.onboarding.utils.logging.OnboardingLog as Log
+import com.android.onboarding.utils.persistable.Persistable
+import com.android.onboarding.utils.persistable.PersistableDeserializer
+import com.android.onboarding.utils.persistable.PersistableIntent
+import java.time.Duration
+import kotlin.reflect.KClass
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.toJavaDuration
 
 /**
  * Abstract class representing the contract for an onboarding task.
@@ -15,46 +33,79 @@ import com.google.errorprone.annotations.CanIgnoreReturnValue
  * should be handled. Implementing classes are expected to provide concrete implementations for
  * encoding and extracting task arguments/results.
  *
- * @param TaskArgsT The type representing the task arguments.
- * @param TaskResultT The type representing the task result.
+ * @param I The type representing the task arguments.
+ * @param O The type representing the task result.
  */
-abstract class OnboardingTaskContract<TaskArgsT, TaskResultT> {
+@OptIn(InternalOnboardingApi::class)
+abstract class OnboardingTaskContract<I, O> : BaseOnboardingTaskContract<I, O>() {
   /**
-   * Metadata associated with the onboarding task node, extracted from the component name.
+   * Extracted [OnboardingNode] metadata for this contract.
    *
-   * This includes the package name and an optional sub-name for further identification.
+   * Resolved lazily and throws an error if the annotation is not present.
    */
-  val onboardingTaskNodeMetaData: OnboardingNodeMetadata by lazy {
-    OnboardingNode.getOnboardingNodeMetadata(this::class.java)
+  @InternalOnboardingApi val metadata: OnboardingNode by lazy(this::class::onboardingNode)
+  private val acceptsInterrupts: Array<InterruptReason> by lazy {
+
+    try {
+      metadata.background.acceptsInterrupts
+    } catch (e: Exception) {
+      Log.e(
+        TAG,
+        "Failed to extract `acceptsInterrupts` from metadata - assuming no accepted interrupts",
+        e,
+      )
+      emptyArray()
+    }
+  }
+  final override val nodeComponent: String by lazy(metadata::component)
+  final override val nodeName: String by lazy(metadata::name)
+  final override val taskServiceIntent: PersistableIntent by lazy { prepareBindingIntent(this) }
+
+  override fun toString(): String = "OnboardingTaskContract(${identity()})"
+
+  /**
+   * Returns whether this contract will accept an interrupt for the given [reason].
+   *
+   * How an interrupt is handled is defined by the task implementation, in the [onInterrupt] method.
+   *
+   * The accepted interrupt reasons are defined in the [OnboardingNode] annotation. Specifically,
+   * the [OnboardingNode.background.acceptsInterrupts] property.
+   */
+  final override fun canAcceptInterrupt(reason: InterruptReason): Boolean {
+    return acceptsInterrupts.contains(reason)
   }
 
-  /** The `ComponentName` for this contract. */
-  val componentName: String by lazy {
-    OnboardingNode.extractComponentNameFromClass(this::class.java)
-  }
-
-  /** Returns the intent which connects to the corresponding service to run the [OnboardingTask]. */
-  val taskServiceIntent: Intent by lazy {
-    // If no sub module in the same package(such as GMS), then just use default intent action.
-    val intentAction =
-      if (onboardingTaskNodeMetaData.packageName == onboardingTaskNodeMetaData.component) {
-        ACTION_PREFIX + ACTION_NAME
-      } else {
-        ACTION_PREFIX + onboardingTaskNodeMetaData.component + "." + ACTION_NAME
-      }
-    Intent(intentAction).setPackage(onboardingTaskNodeMetaData.packageName)
+  final override val timeout: Duration by lazy {
+    metadata.timeoutInSeconds.seconds.toJavaDuration()
   }
 
   /**
-   * Validates the integrity of the provided task arguments.
-   *
-   * This function checks whether the provided task arguments are valid and returns a Boolean
-   * indicating the validation result.
-   *
-   * @param taskArgs The task arguments to validate.
-   * @return `true` if the task arguments are valid, `false` otherwise.
+   * Prepares a launch of this contract with supplied [input] without actually launching. Returned
+   * [PendingContract] can safely be passed around between processes and invoked later.
    */
-  @CanIgnoreReturnValue abstract fun validate(taskArgs: TaskArgsT?): Boolean
+  fun prepare(input: I): PendingContract.Task<O> {
+    val bundle = performEncodeArgs(input)
+    val launch =
+      PendingTaskContract(
+          input = bundle,
+          ref = this,
+
+          creatorNodeId = UNKNOWN_NODE_ID,
+          taskServiceIntent = taskServiceIntent,
+          targetUserId = getTargetUserId(input),
+          targetPackageName = getTargetComponent(input),
+          timeout = timeout,
+        )
+        .resolve(this)
+    OnboardingGraphLog.log(
+      OnboardingEvent.PendingContractPreparedForTask(
+        nodeRef = this,
+        nodeId = launch.creatorNodeId,
+        argument = input,
+      )
+    )
+    return launch
+  }
 
   /**
    * Encodes task arguments additional contract information into a [PersistableBundle] object.
@@ -62,12 +113,15 @@ abstract class OnboardingTaskContract<TaskArgsT, TaskResultT> {
    * @param args The task arguments to encode.
    * @return The encoded [PersistableBundle].
    */
-  fun encodeArgs(args: TaskArgsT): PersistableBundle {
-    val persistableBundle = performEncodeArgs(args)
-    // We save the name of the contract class to facilitate creating an instance of the contract in
-    // another process.
-    persistableBundle.putString(EXTRA_CONTRACT_CLASS, this::class.java.name)
-    return persistableBundle
+  @Deprecated("Use inputEncoder", replaceWith = ReplaceWith("inputEncoder.encode(args)"))
+  fun encodeArgs(args: I): PersistableBundle = inputEncoder.encode(args)
+
+  override val inputEncoder: Encoder<I, PersistableBundle> = Encoder { args ->
+    val bundle = performEncodeArgs(args)
+    bundle.putString(EXTRA_COMPONENT, nodeComponent)
+    bundle.putString(EXTRA_NODE, nodeName)
+    bundle.putLong(EXTRA_ONBOARDING_NODE_ID, bundle.generateHash().toLong())
+    return@Encoder bundle
   }
 
   /**
@@ -76,36 +130,34 @@ abstract class OnboardingTaskContract<TaskArgsT, TaskResultT> {
    * @param taskArgs The task arguments to encode.
    * @return The encoded [PersistableBundle].
    */
-  abstract fun performEncodeArgs(taskArgs: TaskArgsT): PersistableBundle
+  protected abstract fun performEncodeArgs(taskArgs: I): PersistableBundle
 
-  /**
-   * Extracts task arguments from a [PersistableBundle] and returns them as an [TaskArgsT].
-   *
-   * @param bundle The [PersistableBundle] containing the encoded task arguments.
-   * @return The extracted task arguments.
-   */
-  fun extractArgs(bundle: PersistableBundle): TaskArgsT {
+  override val inputDecoder: Encoder<PersistableBundle, I> = Encoder { bundle ->
     val args = performExtractArgs(bundle)
-    return args
+    return@Encoder args
   }
 
   /**
-   * Extracts task arguments from a [PersistableBundle] and returns them as an [TaskArgsT].
+   * Extracts task arguments from a [PersistableBundle] and returns them as an [I].
    *
    * @param bundle The [PersistableBundle] containing the encoded task arguments.
    * @return The extracted task arguments.
    */
-  abstract fun performExtractArgs(bundle: PersistableBundle): TaskArgsT
+  @Deprecated("Use inputDecoder", replaceWith = ReplaceWith("inputDecoder.encode(bundle)"))
+  fun extractArgs(bundle: PersistableBundle): I = inputDecoder.encode(bundle)
 
   /**
-   * Encodes a task result into a [PersistableBundle].
+   * Extracts task arguments from a [PersistableBundle] and returns them as an [I].
    *
-   * @param result The task result to encode.
-   * @return The encoded [PersistableBundle].
+   * @param bundle The [PersistableBundle] containing the encoded task arguments.
+   * @return The extracted task arguments.
    */
-  fun encodeResult(taskResult: TaskResultT): PersistableBundle {
-    return performEncodeResult(taskResult)
-  }
+  protected abstract fun performExtractArgs(bundle: PersistableBundle): I
+
+  final override val resultEncoder: Encoder<O, PersistableBundle> = Encoder(::performEncodeResult)
+
+  @Deprecated("Use resultEncoder", replaceWith = ReplaceWith("resultEncoder.encode(result)"))
+  fun encodeResult(result: O): PersistableBundle = resultEncoder.encode(result)
 
   /**
    * Encodes a task result into a [PersistableBundle].
@@ -113,17 +165,12 @@ abstract class OnboardingTaskContract<TaskArgsT, TaskResultT> {
    * @param taskResult The task result to encode.
    * @return The encoded [PersistableBundle].
    */
-  abstract fun performEncodeResult(taskResult: TaskResultT): PersistableBundle
+  protected abstract fun performEncodeResult(taskResult: O): PersistableBundle
 
-  /**
-   * Extracts task results from a [PersistableBundle] and returns them as a [TaskResult].
-   *
-   * @param bundle The [PersistableBundle] containing the encoded task results.
-   * @return The extracted task results.
-   */
-  fun extractResult(bundle: PersistableBundle): TaskResultT {
-    return performExtractResult(bundle)
-  }
+  final override val resultDecoder: Encoder<PersistableBundle, O> = Encoder(::performExtractResult)
+
+  @Deprecated("Use resultDecoder", replaceWith = ReplaceWith("resultDecoder.encode(result)"))
+  fun parseResult(result: PersistableBundle): O = resultDecoder.encode(result)
 
   /**
    * Extracts task results from a [PersistableBundle] and returns them as a [Result].
@@ -131,40 +178,15 @@ abstract class OnboardingTaskContract<TaskArgsT, TaskResultT> {
    * @param bundle The [PersistableBundle] containing the encoded task results.
    * @return The extracted task results.
    */
-  abstract fun performExtractResult(bundle: PersistableBundle): TaskResultT
+  protected abstract fun performExtractResult(bundle: PersistableBundle): O
 
   companion object {
-    const val EXTRA_CONTRACT_CLASS = "contract_class"
     private const val TAG = "OnboardingTaskContract"
-
-    @VisibleForTesting const val ACTION_PREFIX = "com.android.onboarding.tasks."
-    @VisibleForTesting const val ACTION_NAME = "RUN_ONBOARDING_TASK"
-
-    /**
-     * Attempts to create an instance of the specified contract class using reflection. This
-     * function takes a Class object representing the contract class and attempts to instantiate it
-     * using its default constructor. If successful, it returns the created instance; otherwise, it
-     * logs an error and returns null.
-     *
-     * @param contractClass The Class object representing the contract class.
-     * @return An instance of the contract class, or `null` if instantiation fails.
-     */
-    fun <T : OnboardingTaskContract<*, *>> tryCreateContractInstance(contractClass: Class<T>): T? {
-      try {
-        val constructor = contractClass.getDeclaredConstructor()
-        return constructor.newInstance() as T
-      } catch (e: Exception) {
-        Log.w(TAG, "Error instantiating contract: $e")
-      }
-      return null
-    }
   }
 }
 
 /** Equivalent to [OnboardingTaskContract] for contracts which do not take arguments. */
-abstract class ArgumentFreeOnboardingTaskContract<TaskResultT> :
-  OnboardingTaskContract<Unit, TaskResultT>() {
-
+abstract class ArgumentFreeOnboardingTaskContract<O> : OnboardingTaskContract<Unit, O>() {
   override fun validate(taskArgs: Unit?): Boolean = true
 
   override fun performEncodeArgs(taskArgs: Unit): PersistableBundle = PersistableBundle()
@@ -175,8 +197,7 @@ abstract class ArgumentFreeOnboardingTaskContract<TaskResultT> :
 }
 
 /** Equivalent to [OnboardingTaskContract] for contracts which do not return result. */
-abstract class VoidOnboardingTaskContract<TaskArgsT> : OnboardingTaskContract<TaskArgsT, Unit>() {
-
+abstract class VoidOnboardingTaskContract<I> : OnboardingTaskContract<I, Unit>() {
   override fun performEncodeResult(taskResult: Unit): PersistableBundle = PersistableBundle()
 
   override fun performExtractResult(bundle: PersistableBundle) {
@@ -189,10 +210,46 @@ abstract class VoidOnboardingTaskContract<TaskArgsT> : OnboardingTaskContract<Ta
  * results.
  */
 abstract class ArgumentFreeVoidOnboardingTaskContract : ArgumentFreeOnboardingTaskContract<Unit>() {
-
   override fun performEncodeResult(taskResult: Unit): PersistableBundle = PersistableBundle()
 
   override fun performExtractResult(bundle: PersistableBundle) {
     // Do nothing as no result.
   }
 }
+
+/** See [OnboardingTaskContract.prepare]. */
+fun <O> OnboardingTaskContract<Unit, O>.prepare(): PendingContract.Task<O> = prepare(Unit)
+
+/**
+ * An [OnboardingTaskContract] with default implementations for encoding and extracting input and
+ * results that implement [Persistable] and have a [PersistableDeserializer].
+ */
+
+abstract class OnboardingTaskContractWithPersistables<I : Persistable, O : Persistable> :
+  OnboardingTaskContract<I, O>() {
+  /** A [PersistableDeserializer] for [I]. By convention, this should be [I]'s companion object. */
+  abstract val argsExtractor: PersistableDeserializer<I>
+  /** A [PersistableDeserializer] for [O]. By convention, this should be [O]'s companion object. */
+  abstract val resultExtractor: PersistableDeserializer<O>
+
+  override fun performEncodeArgs(taskArgs: I): PersistableBundle = taskArgs.toPersistableBundle()
+
+  override fun performExtractArgs(bundle: PersistableBundle): I =
+    argsExtractor.fromPersistableBundle(bundle)
+
+  override fun performEncodeResult(taskResult: O): PersistableBundle =
+    taskResult.toPersistableBundle()
+
+  override fun performExtractResult(bundle: PersistableBundle) =
+    resultExtractor.fromPersistableBundle(bundle)
+}
+
+/** Extracts [OnboardingNode] annotation from this class. */
+@InternalOnboardingApi
+fun KClass<out OnboardingTaskContract<*, *>>.onboardingNode(): OnboardingNode =
+  java.declaredAnnotations.filterIsInstance<OnboardingNode>().singleOrNull()
+    ?: error("$qualifiedName is missing OnboardingNode annotation")
+
+/** Extracts the [NodeRef] this contract class is pointing to. */
+@OptIn(InternalOnboardingApi::class)
+fun KClass<out OnboardingTaskContract<*, *>>.asNodeRef(): NodeRef = onboardingNode().asNodeRef()

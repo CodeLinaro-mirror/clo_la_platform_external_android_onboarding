@@ -1,8 +1,10 @@
 package com.android.onboarding.nodes
 
+import java.util.concurrent.CopyOnWriteArraySet
+
 class DefaultOnboardingGraphLog : OnboardingGraphLog {
 
-  private val observers = mutableSetOf<OnboardingGraphLog.Observer>()
+  private val observers = CopyOnWriteArraySet<OnboardingGraphLog.Observer>()
 
   override fun addObserver(observer: OnboardingGraphLog.Observer) {
     observers.add(observer)

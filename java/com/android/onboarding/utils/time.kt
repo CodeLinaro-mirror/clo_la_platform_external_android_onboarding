@@ -8,6 +8,17 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.absoluteValue
 import kotlin.time.toKotlinDuration
 
+/** Copy of [com.google.common.time.TimeSource] API for onboarding use. */
+fun interface TimeSource {
+  /** Returns the current [Instant] according to this time source. */
+  fun instant(): Instant
+
+  companion object {
+    /** @see com.google.common.time.TimeSource.system */
+    @JvmStatic fun system(): TimeSource = TimeSource(Instant::now)
+  }
+}
+
 /** Get the [LocalTime] of this [Instant] under UTC timezone. */
 val Instant.time: LocalTime
   get() = LocalTime.ofInstant(this, ZoneId.of("UTC"))
