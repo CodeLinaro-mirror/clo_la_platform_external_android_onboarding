@@ -19,6 +19,7 @@ android_library {
         "android_onboarding.compatibility",
         "android_onboarding.contracts.annotations",
         "android_onboarding.control.ActivityLaunch",
+        "android_onboarding.metadata",
         "android_onboarding.pending",
         "android_onboarding.tasks.OnboardingTaskContract",
         "android_onboarding.utils.persistable",

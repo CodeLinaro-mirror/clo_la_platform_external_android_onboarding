@@ -1,0 +1,33 @@
+// Generated file - DO NOT EDIT!
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+android_library {
+    name: "android_onboarding.activity",
+    visibility: [
+        "//visibility:public",
+    ],
+    srcs: [
+        "ActivityDuringBackgroundMigration.kt",
+        "OnboardingActivity.kt",
+    ],
+    static_libs: [
+        "android_onboarding.contracts",
+        "android_onboarding.contracts.annotations",
+        "android_onboarding.control.emulation",
+        "android_onboarding.nodes",
+        "android_onboarding.utils",
+        "android_onboarding.utils.logging",
+        "android_onboarding.utils.persistable",
+        "android_onboarding.versions",
+        "android_onboarding.versions.annotations",
+        "androidx.annotation_annotation",
+        "androidx.appcompat_appcompat",
+    ],
+    sdk_version: "system_current",
+    dont_merge_manifests: true,
+    manifest: ":android_onboarding.AndroidManifest",
+    min_sdk_version: "23",
+    target_sdk_version: "36",
+}

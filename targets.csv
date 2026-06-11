@@ -1,3 +1,4 @@
+android_onboarding.activity
 android_onboarding.common
 android_onboarding.common.annotations
 android_onboarding.common.refs
@@ -13,11 +14,17 @@ android_onboarding.contracts.provisioning
 android_onboarding.contracts.setupwizard
 android_onboarding.contracts.setupwizard.orchestrator
 android_onboarding.contracts.testing
+android_onboarding.control
 android_onboarding.control.ActivityLaunch
 android_onboarding.control.OrchestratedResult
 android_onboarding.control.annotations
 android_onboarding.control.chained
+android_onboarding.control.emulation
+android_onboarding.control.rollback
+android_onboarding.control.selftriggering
+android_onboarding.control.testing
 android_onboarding.datastore
+android_onboarding.datastore.testing
 android_onboarding.encoding
 android_onboarding.encoding.encoding-jvm
 android_onboarding.flags
@@ -41,6 +48,7 @@ android_onboarding.tasks.OnboardingTaskToken
 android_onboarding.tasks.ProviderContracts
 android_onboarding.tasks.ProviderTasks
 android_onboarding.tasks.aidl
+android_onboarding.tasks.precalculation
 android_onboarding.tasks.precalculation.PrecalculationTaskContract
 android_onboarding.tasks.precalculation.PrecalculationTrigger
 android_onboarding.tasks.precalculation.annotations
@@ -54,9 +62,12 @@ android_onboarding.tasks.service.client
 android_onboarding.tasks.service.server
 android_onboarding.tasks.service.suspendServerCall
 android_onboarding.tasks.storage
+android_onboarding.tasks.testing
 android_onboarding.tasks.utils
 android_onboarding.testing
+android_onboarding.testing.data
 android_onboarding.utils
+android_onboarding.utils.Either
 android_onboarding.utils.LazyBuilder
 android_onboarding.utils.datasplitter
 android_onboarding.utils.equality
@@ -82,6 +93,7 @@ android_onboarding.versions.annotations
 android_onboarding.versions.change_collector
 android_onboarding.versions.change_collector.change_collector_lib
 android_onboarding.versions.changes
+android_onboarding.versions.testing
 android_onboarding.waiting.waiting_screen_provider
 android_onboarding.wizardmanager.actions
 wizard_manager.WizardManagerExtras

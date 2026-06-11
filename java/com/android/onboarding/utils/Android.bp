@@ -60,6 +60,21 @@ android_library {
 }
 
 java_library {
+    name: "android_onboarding.utils.Either",
+    visibility: [
+        "//visibility:public",
+    ],
+    srcs: [
+        "Either.kt",
+    ],
+    static_libs: [
+        "android_onboarding.contracts.annotations.opt_in",
+    ],
+    sdk_version: "system_current",
+    host_supported: true,
+}
+
+java_library {
     name: "android_onboarding.utils.equality",
     visibility: [
         "//visibility:public",
