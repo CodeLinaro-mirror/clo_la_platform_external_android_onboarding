@@ -15,6 +15,7 @@ import com.google.android.wizardmanager.WizardAction.IF_LIFECYCLE_KEY
 import com.google.android.wizardmanager.WizardAction.INDEX_KEY
 import com.google.android.wizardmanager.WizardAction.NODE_KEY
 import com.google.android.wizardmanager.WizardAction.SCRIPT_URI_KEY
+import com.google.android.wizardmanager.WizardAction.UI_DEPENDENCY_TREE_KEY
 import com.google.android.wizardmanager.WizardAction.URI_KEY
 import com.google.android.wizardmanager.WizardBranchArray.DEFAULT_ACTION_ID_KEY
 import com.google.android.wizardmanager.WizardBranchArray.MAP_KEY
@@ -47,6 +48,9 @@ object Deserializers {
         .ifFlow(persistableBundle.getString(IF_FLOW_KEY))
         .branches(branches)
         .dependencies(persistableBundle.getPersistable(DEPENDENCY_TREE_KEY, WizardActionDependency))
+        .uiDependencies(
+          persistableBundle.getPersistable(UI_DEPENDENCY_TREE_KEY, WizardActionDependency)
+        )
         .config(persistableBundle.getPersistable(CONFIG_KEY, OnboardingConfig))
         .build()
     }
@@ -54,26 +58,41 @@ object Deserializers {
 
   object WizardActionDependency :
     PersistableDeserializer<com.google.android.wizardmanager.WizardActionDependency> {
-    private const val TYPE_KEY = "type"
+    private const val DEPENDENCY_TYPE_KEY = "dependency_type"
+    private const val GROUPING_TYPE_KEY = "grouping_type"
     private const val ACTION_ID_KEY = "action_id"
     private const val CHILDREN_KEY = "children"
 
     override fun fromPersistableBundle(
       persistableBundle: PersistableBundle
     ): com.google.android.wizardmanager.WizardActionDependency {
-      val typeValue = persistableBundle.getInt(TYPE_KEY)
-      val type = com.google.android.wizardmanager.WizardActionDependency.Type.fromValue(typeValue)
+      val dependencyTypeValue = persistableBundle.getInt(DEPENDENCY_TYPE_KEY)
+      val groupingTypeValue = persistableBundle.getInt(GROUPING_TYPE_KEY)
+      val groupingType =
+        com.google.android.wizardmanager.WizardActionDependency.GroupingType.fromValue(
+          groupingTypeValue
+        )
+      val dependencyType =
+        com.google.android.wizardmanager.WizardActionDependency.DependencyType.fromValue(
+          dependencyTypeValue
+        )
       val actionId = persistableBundle.getString(ACTION_ID_KEY)
       val children =
         persistableBundle.getPersistableList(CHILDREN_KEY, WizardActionDependency) ?: emptyList()
 
-      return when (type) {
-        com.google.android.wizardmanager.WizardActionDependency.Type.ACTION ->
-          com.google.android.wizardmanager.WizardActionDependency.action(actionId!!)
-        com.google.android.wizardmanager.WizardActionDependency.Type.ALL_OF ->
-          com.google.android.wizardmanager.WizardActionDependency.allOf(children.filterNotNull())
-        com.google.android.wizardmanager.WizardActionDependency.Type.ANY_OF ->
-          com.google.android.wizardmanager.WizardActionDependency.anyOf(children.filterNotNull())
+      return when (groupingType) {
+        com.google.android.wizardmanager.WizardActionDependency.GroupingType.ACTION ->
+          com.google.android.wizardmanager.WizardActionDependency.action(actionId!!, dependencyType)
+        com.google.android.wizardmanager.WizardActionDependency.GroupingType.ALL_OF ->
+          com.google.android.wizardmanager.WizardActionDependency.allOf(
+            children.filterNotNull(),
+            dependencyType,
+          )
+        com.google.android.wizardmanager.WizardActionDependency.GroupingType.ANY_OF ->
+          com.google.android.wizardmanager.WizardActionDependency.anyOf(
+            children.filterNotNull(),
+            dependencyType,
+          )
       }
     }
   }

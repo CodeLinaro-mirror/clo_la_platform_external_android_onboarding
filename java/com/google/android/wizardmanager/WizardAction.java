@@ -37,6 +37,7 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
   static final String IF_FLOW_KEY = "if_flow";
   static final String BRANCHES_KEY = "branches";
   static final String DEPENDENCY_TREE_KEY = "dependency_tree";
+  static final String UI_DEPENDENCY_TREE_KEY = "ui_dependency_tree";
   static final String CONFIG_KEY = "config";
 
   /** Special action id indicating that the script should be yielded. */
@@ -67,6 +68,9 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
   /** The dependency tree of this action. */
   @Nullable private final WizardActionDependency dependencyTree;
 
+  /** The UI dependency tree of this action. */
+  @Nullable private final WizardActionDependency uiDependencyTree;
+
   /** The URI of the script declaring this action. */
   @NonNull private final String scriptUri;
 
@@ -95,6 +99,7 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
     this.ifFlow = builder.ifFlow;
     this.branches = builder.branches;
     this.dependencyTree = builder.dependencyTree;
+    this.uiDependencyTree = builder.uiDependencyTree;
     this.logId = String.format("%s#%s", scriptUri, id);
     this.config = builder.config;
   }
@@ -111,6 +116,7 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
     @Nullable private String ifFlow;
     @NonNull private WizardBranchArray branches = new WizardBranchArray();
     @Nullable private WizardActionDependency dependencyTree;
+    @Nullable private WizardActionDependency uiDependencyTree;
     @Nullable private OnboardingConfig config;
 
     public Builder(@NonNull String scriptUri, int index) {
@@ -169,6 +175,14 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
     }
 
     @CanIgnoreReturnValue
+    public Builder uiDependencies(@Nullable WizardActionDependency uiDependencyTree) {
+      if (uiDependencyTree != null) {
+        this.uiDependencyTree = uiDependencyTree;
+      }
+      return this;
+    }
+
+    @CanIgnoreReturnValue
     public Builder config(@Nullable OnboardingConfig config) {
       this.config = config;
       return this;
@@ -189,6 +203,7 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
         .ifFlow(ifFlow)
         .branches(branches)
         .dependencies(dependencyTree)
+        .uiDependencies(uiDependencyTree)
         .config(config);
   }
 
@@ -306,6 +321,7 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
           && Objects.equals(flow, o.flow)
           && Objects.equals(ifFlow, o.ifFlow)
           && Objects.equals(dependencyTree, o.dependencyTree)
+          && Objects.equals(uiDependencyTree, o.uiDependencyTree)
           && Objects.equals(config, o.config);
     }
     return false;
@@ -324,6 +340,7 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
         ifFlow,
         branches,
         dependencyTree,
+        uiDependencyTree,
         config);
   }
 
@@ -349,6 +366,8 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
         + branches
         + " dependencyTree="
         + dependencyTree
+        + " uiDependencyTree="
+        + uiDependencyTree
         + " config="
         + config
         + "}";
@@ -367,6 +386,7 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
     bldr.append(indentStr).append(" ifFlow = ").append(ifFlow).append("\n");
     bldr.append(indentStr).append(" branches = ").append(branches).append("\n");
     bldr.append(indentStr).append(" dependencyTree = ").append(dependencyTree).append("\n");
+    bldr.append(indentStr).append(" uiDependencyTree = ").append(uiDependencyTree).append("\n");
     bldr.append(indentStr).append(" config = ").append(config).append("\n");
     return bldr.append(indentStr).append("}").toString();
   }
@@ -388,6 +408,7 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
     dest.writeString(ifFlow);
     dest.writeParcelable(branches, flags);
     dest.writeParcelable(dependencyTree, flags);
+    dest.writeParcelable(uiDependencyTree, flags);
     dest.writeParcelable(config, flags);
   }
 
@@ -408,6 +429,8 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
               source.readParcelable(WizardBranchArray.class.getClassLoader());
           WizardActionDependency dependencyTree =
               source.readParcelable(WizardActionDependency.class.getClassLoader());
+          WizardActionDependency uiDependencyTree =
+              source.readParcelable(WizardActionDependency.class.getClassLoader());
           OnboardingConfig config = source.readParcelable(OnboardingConfig.class.getClassLoader());
           return new WizardAction.Builder(scriptUri, index)
               .id(id)
@@ -418,6 +441,7 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
               .ifFlow(ifFlow)
               .branches(branches)
               .dependencies(dependencyTree)
+              .uiDependencies(uiDependencyTree)
               .config(config)
               .build();
         }
@@ -463,6 +487,7 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
     bundle.putString(IF_FLOW_KEY, ifFlow);
     putPersistable(bundle, BRANCHES_KEY, branches);
     putPersistable(bundle, DEPENDENCY_TREE_KEY, dependencyTree);
+    putPersistable(bundle, UI_DEPENDENCY_TREE_KEY, uiDependencyTree);
     putPersistable(bundle, CONFIG_KEY, config);
     return bundle;
   }
