@@ -1,0 +1,50 @@
+// Generated file - DO NOT EDIT!
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+android_library {
+    name: "android_onboarding.testing.data",
+    visibility: [
+        "//visibility:public",
+    ],
+    srcs: [
+        "Data.kt",
+        "InterruptTestNode.kt",
+        "MetadataTestNode.kt",
+        "Precalculation.kt",
+        "StringTestNode.kt",
+        "TaskResultNode.kt",
+        "TestOnboardingActivity.kt",
+        "TestOnboardingNode.kt",
+        "TestOnboardingTask.kt",
+    ],
+    static_libs: [
+        "android_onboarding.activity",
+        "android_onboarding.common.annotations",
+        "android_onboarding.compatibility",
+        "android_onboarding.contracts",
+        "android_onboarding.contracts.annotations",
+        "android_onboarding.metadata",
+        "android_onboarding.nodes",
+        "android_onboarding.tasks.OnboardingTask",
+        "android_onboarding.tasks.OnboardingTaskContract",
+        "android_onboarding.tasks.OnboardingTaskState",
+        "android_onboarding.tasks.precalculation",
+        "android_onboarding.tasks.utils",
+        "android_onboarding.utils.equality",
+        "android_onboarding.utils.logging",
+        "android_onboarding.utils.persistable",
+        "android_onboarding.utils.resources",
+        "androidx.activity_activity-ktx",
+        "androidx.appcompat_appcompat",
+        "androidx.core_core",
+        "androidx.lifecycle_lifecycle-common",
+        "kotlinx-coroutines-core",
+    ],
+    sdk_version: "system_current",
+    dont_merge_manifests: true,
+    manifest: ":android_onboarding.AndroidManifest",
+    min_sdk_version: "23",
+    target_sdk_version: "36",
+}

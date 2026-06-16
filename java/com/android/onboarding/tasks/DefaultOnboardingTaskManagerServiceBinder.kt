@@ -115,12 +115,12 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
   }
 
   val otm: OnboardingTaskManager by otm
-  internal val coroutineScope = CoroutineScope(coroutineContext + SupervisorJob())
+  val coroutineScope = CoroutineScope(coroutineContext + SupervisorJob())
 
   internal inline val onboardingChanges: OnboardingChanges
     get() = onboardingChangesSupplier.get()
 
-  internal inline val applicationContext: Context
+  val applicationContext: Context
     get() = contextProvider.get().applicationContext
 
   /**

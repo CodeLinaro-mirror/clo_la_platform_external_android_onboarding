@@ -1,0 +1,52 @@
+// Generated file - DO NOT EDIT!
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+android_library {
+    name: "android_onboarding.control.testing",
+    visibility: [
+        "//visibility:public",
+    ],
+    srcs: [
+        "FakeNextActionController.kt",
+        "FakeOrchestrator.kt",
+        "FakeOrchestratorViewModel.kt",
+        "OrchestratedTaskRunner.kt",
+        "OrchestratedTaskTester.kt",
+    ],
+    static_libs: [
+        "android_onboarding.compatibility",
+        "android_onboarding.contracts",
+        "android_onboarding.contracts.annotations",
+        "android_onboarding.control",
+        "android_onboarding.control.OrchestratedResult",
+        "android_onboarding.control.chained",
+        "android_onboarding.control.selftriggering",
+        "android_onboarding.encoding",
+        "android_onboarding.nodes.ref",
+        "android_onboarding.pending",
+        "android_onboarding.tasks.OnboardingTaskContract",
+        "android_onboarding.tasks.OnboardingTaskManager",
+        "android_onboarding.tasks.OnboardingTaskState",
+        "android_onboarding.tasks.server",
+        "android_onboarding.tasks.testing",
+        "android_onboarding.testing",
+        "android_onboarding.utils.equality",
+        "android_onboarding.utils.persistable",
+        "android_onboarding.utils.time",
+        "android_onboarding.versions",
+        "androidx.activity_activity-ktx",
+        "androidx.lifecycle_lifecycle-viewmodel-savedstate",
+        "androidx.test.core",
+        "error_prone_annotations",
+        "kotlin-test",
+        "kotlinx-coroutines-core",
+        "truth",
+    ],
+    sdk_version: "system_current",
+    dont_merge_manifests: true,
+    manifest: ":android_onboarding.AndroidManifest",
+    min_sdk_version: "23",
+    target_sdk_version: "36",
+}
