@@ -285,6 +285,12 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
     return dependencyTree;
   }
 
+  /** Returns the recursive UI dependency tree for this action. */
+  @Nullable
+  public WizardActionDependency getUiDependencyTree() {
+    return uiDependencyTree;
+  }
+
   @Nullable
   public OnboardingConfig getConfig() {
     return config;
