@@ -109,4 +109,12 @@ interface NextActionController<ResultT, ContextT : Persistable> {
    * is 1.
    */
   fun getForegroundPriority(worker: Int): Int? = 1
+
+  /**
+   * Determines whether the given [context] is permitted to launch UI screens.
+   *
+   * By default, all contexts are permitted to launch UI. This value is not stable and should be
+   * called again whenever a decision is being taken as to what to show in the foreground.
+   */
+  fun canLaunchUi(context: ContextT): Boolean = true
 }
