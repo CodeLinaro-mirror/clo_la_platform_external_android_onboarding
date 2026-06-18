@@ -10,5 +10,5 @@ class NoOpKeepAliveManager(contextProvider: Supplier<Context>) :
     controllerPackageName = "noop",
     serviceClassName = "noop",
   ) {
-  override fun keepAlive(reason: KeepAliveReason): AutoCloseable = AutoCloseable {}
+  override fun keepAlive(): AutoCloseable = AutoCloseable {}
 }

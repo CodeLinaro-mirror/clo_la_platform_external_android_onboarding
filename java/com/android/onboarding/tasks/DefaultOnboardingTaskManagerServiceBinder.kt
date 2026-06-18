@@ -20,7 +20,6 @@ import com.android.onboarding.nodes.UNKNOWN_NODE_ID
 import com.android.onboarding.nodes.UniqueNodeRef
 import com.android.onboarding.nodes.generateNodeId
 import com.android.onboarding.process.KeepAliveManager
-import com.android.onboarding.process.KeepAliveReason
 import com.android.onboarding.tasks.security.TaskPermissionManager
 import com.android.onboarding.tasks.service.IObserver
 import com.android.onboarding.tasks.service.IObserverHandle
@@ -808,9 +807,8 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
     // Update the task state as in progress immediately before running the task.
     taskStateManager[token] = OnboardingTaskState.InProgress(resolvedToken)
 
-
     // Keep the service alive until the task (and its dependency tasks) is complete.
-    val keepAliveToken = keepAliveManager.keepAlive(KeepAliveReason.OTHER)
+    val keepAliveToken = keepAliveManager.keepAlive()
     // Run the task asynchronously.
     executeTask(task, input, resolvedToken, keepAliveToken).let {
       // Cache the execution so that we can get back to it later.

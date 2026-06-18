@@ -98,15 +98,15 @@ open class KeepAliveManager(
    * API used to keep the calling process alive by binding [serviceClassName] with the
    * [controllerPackageName].
    *
-   * Accepts a [reason] explaining why the calling process should remain alive. Returns an
-   * [AutoCloseable], allowing for both lambda parameters and termination using the close API.
+   * Returns an [AutoCloseable], allowing for both lambda parameters and termination using the close
+   * API.
    *
    * Returns an empty [AutoCloseable] if the caller is the [controllerPackageName], or if arguments
    * for service binding are missing, or if the service binding fails.
    *
    * @throws [IllegalArgumentException] if [controllerPackageName] is the caller itself.
    */
-  open fun keepAlive(reason: KeepAliveReason): AutoCloseable {
+  open fun keepAlive(): AutoCloseable {
     if (!onboardingChanges.value.currentProcessSupportsChange(KEEP_ALIVE_CHANGE_ID)) {
       // Feature is disabled. Return an [AutoCloseable] that does nothing on [close].
       Log.d(TAG, "[KeepAlive] Feature is disabled.")
@@ -120,7 +120,7 @@ open class KeepAliveManager(
     currentTokens.add(keepAliveToken)
     Log.i(
       TAG,
-      "[KeepAlive] KeepAlive request from ${applicationContext.packageName} with $reason. Request count: ${currentTokens.size}",
+      "[KeepAlive] KeepAlive request from ${applicationContext.packageName}. Request count: ${currentTokens.size}",
     )
     if (currentTokens.size == 1) {
       // Only bind service if it's the first request from this app.
@@ -232,19 +232,4 @@ open class KeepAliveManager(
      */
     const val MSG_UNBIND_ONBOARDING_CONTROLLER = 2
   }
-}
-
-/**
- * Enum representing reasons for keeping an onboarding process alive. These reasons are used to
- * determine when to utilize the Keep Alive API.
- */
-enum class KeepAliveReason {
-
-  // [KeepAliveReason]s to this
-  // enum.
-  TEST_ONLY, // For testing purposes
-
-  // only from
-  // test only targets.
-  OTHER, // Other unspecified reasons
 }
