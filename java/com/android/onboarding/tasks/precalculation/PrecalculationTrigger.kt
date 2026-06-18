@@ -16,8 +16,8 @@ enum class PrecalculationTrigger : PersistableEnum {
   /** An account has been added to the device. Will only trigger after an account has been added. */
   FIRST_ACCOUNT_ADDED,
   /**
-   * The point in setup where an account may be added has completed. Will trigger regardless of
-   * whether an account was added.
+   * Represents specifically the step in setup where an account may or may not have been added has
+   * completed. Will trigger regardless of whether an account was added.
    */
   ACCOUNT_SETUP_COMPLETE,
   /**
