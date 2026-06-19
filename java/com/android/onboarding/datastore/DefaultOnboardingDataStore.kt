@@ -217,9 +217,13 @@ class DefaultOnboardingDataStore(
       return cachedLastAccessedSuwSessionId
     }
 
-    context.defaultDataStore.data
-      .first()[longPreferencesKey(KEY_LAST_ACCESSED_SUW_SESSION_ID)]
-      ?.let { cachedLastAccessedSuwSessionId = it }
+    try {
+      context.defaultDataStore.data
+        .first()[longPreferencesKey(KEY_LAST_ACCESSED_SUW_SESSION_ID)]
+        ?.let { cachedLastAccessedSuwSessionId = it }
+    } catch (e: Exception) {
+      Log.e(TAG, "Ignoring error", e)
+    }
     return cachedLastAccessedSuwSessionId
   }
 

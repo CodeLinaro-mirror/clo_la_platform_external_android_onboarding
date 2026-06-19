@@ -15,7 +15,6 @@ import com.android.onboarding.nodes.OnboardingGraphLog
 import com.android.onboarding.nodes.UNKNOWN_NODE_ID
 import com.android.onboarding.nodes.UniqueNodeRef
 import com.android.onboarding.process.KeepAliveManager
-import com.android.onboarding.process.KeepAliveReason
 import com.android.onboarding.tasks.ERROR_METADATA_CANNOT_BE_FOUND
 import com.android.onboarding.tasks.ERROR_TASK_CANNOT_BE_FOUND
 import com.android.onboarding.tasks.ERROR_TASK_CANNOT_BE_INTERRUPTED
@@ -124,8 +123,10 @@ class OnboardingTaskServiceServer(
       // Update the task state as in progress immediately before running the task.
       taskStateManager[token] = OnboardingTaskState.InProgress(resolvedToken)
 
-
-      val keepAliveHandle = keepAliveManager.keepAlive(KeepAliveReason.OTHER)
+      /*
+       * Keep the service alive until the task (and its dependency tasks) is complete.
+       */
+      val keepAliveHandle = keepAliveManager.keepAlive()
       val startDeferred = CompletableDeferred<Unit>()
       val job =
         executeTask(

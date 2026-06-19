@@ -81,6 +81,15 @@ class FakeNextActionController<ResultT, ContextT>(override val supportedWorkers:
       1
     }
 
+  /**
+   * Map to determine if a context can launch UI. If a context is not in the map, defaults to true.
+   */
+  val canLaunchUiForContext: MutableMap<ContextT, Boolean> = mutableMapOf()
+
+  override fun canLaunchUi(context: ContextT): Boolean {
+    return canLaunchUiForContext[context] ?: true
+  }
+
   override fun nextAction(worker: Int): NextAction.Local<ContextT>? {
     nextActionCallCount++
     if (worker >= supportedWorkers) return null

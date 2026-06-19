@@ -258,6 +258,10 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
     )
     val candidates = workers.mapNotNull { worker ->
       worker.peekPendingActivityLaunch()?.let {
+        val state = worker.state as? OrchestratorWorker.State.WaitingForActivityLaunch<ContextT, *>
+        if (state != null && !nextActionController.canLaunchUi(state.context)) {
+          return@let null
+        }
         val priority = priorityConfig?.getPriority(worker.id) ?: 0
         if (priority == -1) {
           null
