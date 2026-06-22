@@ -285,7 +285,7 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
    * If this is not called before the timeout, the launch will become available again.
    */
   @CanIgnoreReturnValue
-  fun confirmActivityLaunch(requestCode: Int): Boolean {
+  open fun confirmActivityLaunch(requestCode: Int): Boolean {
     Log.i(TAG, "call confirmActivityLaunch in orchestrator")
     lock {
       if (checkIsShutdown()) return false
