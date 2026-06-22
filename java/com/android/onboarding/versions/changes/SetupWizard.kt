@@ -7,6 +7,7 @@ import com.android.onboarding.versions.changes.Tags.P10_DVT
 import com.android.onboarding.versions.changes.Tags.P11_DVT
 import com.android.onboarding.versions.changes.Tags.P11_EVT
 import com.android.onboarding.versions.changes.Tags.P11_PVT
+import com.android.onboarding.versions.changes.Tags.P12_EVT
 
 const val USE_FRAGMENT_LOGIC = "use_fragment_logic"
 const val MOVE_TO_BACKGROUND = "move_to_background"
@@ -591,6 +592,15 @@ const val ENABLE_ONBOARDING_CONFIG = 436783904L
   available = "2026-04-01",
 )
 const val ELIMINATE_GOOGLE_SERVICES_LOADING_SCREEN = 408436303L
+
+@ChangeId(
+  bugId = 518761783L,
+  owner = "scottjonathan",
+  breaking = [],
+  changeRadius = ChangeRadius.SINGLE_COMPONENT,
+  tags = [P12_EVT, NEXT],
+)
+const val MAXIMUM_CONCURRENCY = 518761783L
 
 @ChangeId(
   bugId = 517719182L,
