@@ -16,6 +16,8 @@ import javax.annotation.processing.RoundEnvironment
 import javax.annotation.processing.SupportedAnnotationTypes
 import javax.lang.model.SourceVersion
 import javax.lang.model.element.TypeElement
+import javax.lang.model.element.VariableElement
+import javax.tools.Diagnostic
 import javax.tools.StandardLocation
 
 /**
@@ -30,18 +32,37 @@ class ChangeCollector : AbstractProcessor() {
   override fun getSupportedSourceVersion(): SourceVersion = SourceVersion.latest()
 
   private val changeIds = mutableListOf<ChangeIdInfo>()
+  private val seenChangeIds = mutableSetOf<Long>()
 
   data class ChangeIdInfo(val name: String, val changeId: ChangeId)
 
   override fun process(annotations: Set<TypeElement>, roundEnv: RoundEnvironment): Boolean {
     val annotatedIds = roundEnv.getElementsAnnotatedWith(ChangeId::class.java)
     for (annotatedId in annotatedIds) {
-      changeIds.add(
-        ChangeIdInfo(
-          annotatedId.getSimpleName().toString(),
-          annotatedId.getAnnotation(ChangeId::class.java),
+      val annotation = annotatedId.getAnnotation(ChangeId::class.java)
+      val bugId = annotation.bugId
+      val name = annotatedId.simpleName.toString()
+
+      if (annotatedId is VariableElement) {
+        val constantValue = annotatedId.constantValue as? Long
+        if (constantValue == null || constantValue != bugId) {
+          processingEnv.messager.printMessage(
+            Diagnostic.Kind.ERROR,
+            "The value of $name ($constantValue) must match the bugId in its @ChangeId annotation ($bugId).",
+            annotatedId,
+          )
+        }
+      }
+
+      if (!seenChangeIds.add(bugId)) {
+        processingEnv.messager.printMessage(
+          Diagnostic.Kind.ERROR,
+          "Duplicate @ChangeId found: $bugId. Each @ChangeId must be unique.",
+          annotatedId,
         )
-      )
+      }
+
+      changeIds.add(ChangeIdInfo(name, annotation))
     }
 
     if (roundEnv.processingOver()) {
