@@ -611,3 +611,13 @@ const val MAXIMUM_CONCURRENCY = 518761783L
   available = "2026-06-01",
 )
 const val ENABLE_ACE_ACTIVITY_PRECALCULATION = 517719182L
+
+@ChangeId(
+  bugId = 467600903L,
+  owner = "eliselliott",
+  breaking = [],
+  tags = [],
+  changeRadius = ChangeRadius.SINGLE_COMPONENT,
+  available = "2026-06-15",
+)
+const val PERSIST_PRECALC_CACHE = 467600903L
