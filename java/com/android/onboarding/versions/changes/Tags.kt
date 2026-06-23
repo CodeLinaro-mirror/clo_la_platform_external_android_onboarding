@@ -7,6 +7,7 @@ object Tags {
   const val P11_EVT = "p11_evt"
   const val P11_DVT = "p11_dvt"
   const val P11_PVT = "p11_pvt"
+  const val P12_EVT = "p12_evt"
 
   /**
    * Tag for all unreleased changes.

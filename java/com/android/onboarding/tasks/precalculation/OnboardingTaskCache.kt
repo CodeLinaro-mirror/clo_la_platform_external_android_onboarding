@@ -82,6 +82,17 @@ open class OnboardingTaskCache(
     return result
   }
 
+  /**
+   * Gets the result of the given task from the cache without removing it, even if
+   * [readOnlyOnce][PrecalculationResult.readOnlyOnce] is true.
+   */
+  fun peek(contract: NodeRef): PrecalculatedData? {
+    val data = cache[contract.asNodeRef()]
+    val result = data?.resultBundle
+    Log.d(TAG, "Peeking cache result for $contract: $result")
+    return result
+  }
+
   /** Returns whether the given task has a result in the cache. */
   fun hasResult(contract: NodeRef): Boolean = cache[contract.asNodeRef()]?.resultBundle != null
 
