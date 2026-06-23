@@ -110,6 +110,7 @@ open class OnboardingTaskCache(
    * @param result The result of the task.
    * @param readOnlyOnce Whether the task should be removed from the cache after the result is read.
    */
+  @JvmOverloads
   fun put(contract: NodeRef, result: PrecalculatedData, readOnlyOnce: Boolean = false) {
     cache[contract.asNodeRef()] =
       PrecalculationResult(token = null, resultBundle = result, readOnlyOnce = readOnlyOnce)
