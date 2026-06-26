@@ -679,11 +679,7 @@ class OrchestratorWorker<ResultT : Persistable, ContextT : Persistable>(
                       TAG,
                       "Task execution finished successfully task=${task.identity()} state=$state",
                     )
-
-                    // a result
-                    val result =
-                      checkNotNull(state.result) { "Task ${task.identity()} produced null result" }
-                    orchestratedNodeResolver.onResult(requestCode, result, failure = false)
+                    orchestratedNodeResolver.onResult(requestCode, state.result, failure = false)
                   }
                 }
                 false
