@@ -466,10 +466,7 @@ abstract class OrchestratorViewModel<ResultT : Persistable, ContextT>(
           }
           is OnboardingTaskState.Success<PersistableBundle> -> {
             Log.v(TAG, "Task execution finished successfully task=${task.identity()} state=$state")
-
-            val result =
-              checkNotNull(state.result) { "Task ${task.identity()} produced null result" }
-            orchestratedNodeResolver.onResult(requestCode, result, failure = false)
+            orchestratedNodeResolver.onResult(requestCode, state.result, failure = false)
           }
         }
       }

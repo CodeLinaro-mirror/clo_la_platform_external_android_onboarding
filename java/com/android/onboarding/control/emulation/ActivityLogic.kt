@@ -138,8 +138,7 @@ abstract class ActivityLogic<
 
     when (state) {
       is OnboardingTaskState.Success<OrchestratedResult<*>> -> {
-
-        val orchestratedResult = state.result ?: error("Missing result from task")
+        val orchestratedResult = state.result
 
         when (orchestratedResult) {
           is OrchestratedResult.Result<ResultT> -> {
@@ -172,8 +171,9 @@ abstract class ActivityLogic<
 
   /** Force stops the task and the subtask if it was running. */
   override suspend fun forceStop(reason: String) {
-    var unusedResult =
-      subTaskToken?.let { onboardingTaskManager?.interrupt(it, InterruptReason.USER_CANCELLED) }
+    var unusedResult = subTaskToken?.let {
+      onboardingTaskManager?.interrupt(it, InterruptReason.USER_CANCELLED)
+    }
     super.forceStop(reason)
   }
 
