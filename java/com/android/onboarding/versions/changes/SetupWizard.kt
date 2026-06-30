@@ -608,7 +608,7 @@ const val MAXIMUM_CONCURRENCY = 518761783L
   breaking = [],
   changeRadius = ChangeRadius.SINGLE_COMPONENT,
   tags = [P11_PVT, NEXT],
-  available = "2026-06-01",
+  available = "2026-03-31",
 )
 const val ENABLE_ACE_ACTIVITY_PRECALCULATION = 517719182L
 
