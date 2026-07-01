@@ -78,6 +78,15 @@ annotation class OnboardingNode(
   @get:ExtractMetadata val metadata: Array<KClass<out OnboardingMetadata>> = [],
 
   /**
+   * The callers which are allowed to launch this node.
+   *
+   * By default, GMS components are allowed to launch any node, and nobody else is allowed.
+   *
+   * Note that this is currently only advisory, and is not enforced.
+   */
+  val allowedCallers: AllowedCallers = AllowedCallers(scopes = [SCOPE_DEFAULT]),
+
+  /**
    * The identifier of the worker that should execute this node.
    *
    * If not specified, the architecture will help to assign.

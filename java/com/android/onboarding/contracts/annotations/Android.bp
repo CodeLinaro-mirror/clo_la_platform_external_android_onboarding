@@ -9,6 +9,7 @@ android_library {
         "//visibility:public",
     ],
     srcs: [
+        "AllowedCallers.kt",
         "BackgroundOnboardingNode.kt",
         "ForegroundOnboardingNode.kt",
         "InterruptReason.kt",
