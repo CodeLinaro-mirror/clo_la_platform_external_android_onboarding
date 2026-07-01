@@ -10,6 +10,7 @@ android_library {
     ],
     srcs: [
         "AsyncPrecalculationTask.kt",
+        "LegacyOnboardingTaskCache.kt",
         "OnboardingTaskCache.kt",
         "PrecalculationTask.kt",
         "PrecalculationUtils.kt",
