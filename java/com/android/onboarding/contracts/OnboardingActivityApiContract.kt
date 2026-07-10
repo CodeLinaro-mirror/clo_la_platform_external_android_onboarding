@@ -67,6 +67,8 @@ abstract class OnboardingActivityApiContract<I, O> :
   LaunchableActivityForResult<I, O>,
   NodeRef,
   ResultHandler<ActivityResult, O> {
+  /** A delegate contract providing [OnboardingNode] metadata for this contract. */
+  protected open val metadataDelegate: OnboardingActivityApiContract<*, *> = this
   /**
    * Extracted [OnboardingNode] metadata for this contract.
    *
@@ -74,8 +76,8 @@ abstract class OnboardingActivityApiContract<I, O> :
    */
   @InternalOnboardingApi
   val metadata: OnboardingNode by lazy {
-    this::class.java.getAnnotation(OnboardingNode::class.java)
-      ?: error("${this::class.qualifiedName} is missing OnboardingNode annotation")
+    metadataDelegate::class.java.getAnnotation(OnboardingNode::class.java)
+      ?: error("${metadataDelegate::class.qualifiedName} is missing OnboardingNode annotation")
   }
 
   final override val nodeComponent: String by lazy(metadata::component)

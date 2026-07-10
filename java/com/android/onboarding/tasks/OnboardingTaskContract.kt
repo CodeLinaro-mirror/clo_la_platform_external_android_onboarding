@@ -38,12 +38,15 @@ import kotlin.time.toJavaDuration
  */
 @OptIn(InternalOnboardingApi::class)
 abstract class OnboardingTaskContract<I, O> : BaseOnboardingTaskContract<I, O>() {
+  /** A delegate contract providing [OnboardingNode] metadata for this contract. */
+  protected open val metadataDelegate: OnboardingTaskContract<*, *> = this
   /**
    * Extracted [OnboardingNode] metadata for this contract.
    *
    * Resolved lazily and throws an error if the annotation is not present.
    */
-  @InternalOnboardingApi val metadata: OnboardingNode by lazy(this::class::onboardingNode)
+  @InternalOnboardingApi
+  val metadata: OnboardingNode by lazy { metadataDelegate::class.onboardingNode() }
   private val acceptsInterrupts: Array<InterruptReason> by lazy {
 
     try {
