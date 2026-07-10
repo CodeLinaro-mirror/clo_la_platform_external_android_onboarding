@@ -418,17 +418,29 @@ class OrchestratedTaskRunner<I : Persistable, O : Persistable>(
      */
     suspend fun <I : Persistable, O : Persistable> runOrchestratedTask(
       input: I,
+      defaultTimeout: Duration,
       task: () -> OrchestratedTask<I, O, *>,
-      defaultTimeout: Duration = 1.minutes,
     ): OrchestratedTaskRunner<I, O>.Continuation =
       OrchestratedTaskRunner(task, currentCoroutineContext(), defaultTimeout = defaultTimeout)
         .start(input)
 
     /** @see runOrchestratedTask */
+    suspend fun <I : Persistable, O : Persistable> runOrchestratedTask(
+      input: I,
+      task: () -> OrchestratedTask<I, O, *>,
+    ): OrchestratedTaskRunner<I, O>.Continuation = runOrchestratedTask(input, 1.minutes, task)
+
+    /** @see runOrchestratedTask */
     suspend fun <O : Persistable> runOrchestratedTask(
+      defaultTimeout: Duration,
       task: () -> OrchestratedTask<PersistableUnit, O, *>,
-      defaultTimeout: Duration = 1.minutes,
     ): OrchestratedTaskRunner<PersistableUnit, O>.Continuation =
-      runOrchestratedTask(PersistableUnit, task, defaultTimeout)
+      runOrchestratedTask(PersistableUnit, defaultTimeout, task)
+
+    /** @see runOrchestratedTask */
+    suspend fun <O : Persistable> runOrchestratedTask(
+      task: () -> OrchestratedTask<PersistableUnit, O, *>
+    ): OrchestratedTaskRunner<PersistableUnit, O>.Continuation =
+      runOrchestratedTask(1.minutes, task)
   }
 }
