@@ -46,7 +46,14 @@ abstract class OnboardingTaskContract<I, O> : BaseOnboardingTaskContract<I, O>()
    * Resolved lazily and throws an error if the annotation is not present.
    */
   @InternalOnboardingApi
-  val metadata: OnboardingNode by lazy { metadataDelegate::class.onboardingNode() }
+  val metadata: OnboardingNode by lazy {
+    /**
+     * Needs to be split or else we get `java.lang.NullPointerException("Attempt to invoke virtual
+     * method 'java.lang.Class java.lang.Object.getClass()' on a null object reference")`
+     */
+    val delegate = metadataDelegate
+    delegate::class.onboardingNode()
+  }
   private val acceptsInterrupts: Array<InterruptReason> by lazy {
 
     try {

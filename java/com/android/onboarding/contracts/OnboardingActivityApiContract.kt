@@ -76,8 +76,13 @@ abstract class OnboardingActivityApiContract<I, O> :
    */
   @InternalOnboardingApi
   val metadata: OnboardingNode by lazy {
-    metadataDelegate::class.java.getAnnotation(OnboardingNode::class.java)
-      ?: error("${metadataDelegate::class.qualifiedName} is missing OnboardingNode annotation")
+    /**
+     * Needs to be split or else we get `java.lang.NullPointerException("Attempt to invoke virtual
+     * method 'java.lang.Class java.lang.Object.getClass()' on a null object reference")`
+     */
+    val delegate = metadataDelegate
+    delegate::class.java.getAnnotation(OnboardingNode::class.java)
+      ?: error("${delegate::class.qualifiedName} is missing OnboardingNode annotation")
   }
 
   final override val nodeComponent: String by lazy(metadata::component)
