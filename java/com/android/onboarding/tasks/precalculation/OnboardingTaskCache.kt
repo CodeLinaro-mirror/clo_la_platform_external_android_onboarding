@@ -80,6 +80,9 @@ interface OnboardingTaskCache : AutoCloseable {
    * @param readOnlyOnce Whether the task should be removed from the cache after the result is read.
    */
   @CanIgnoreReturnValue
+  @Deprecated(
+    "Legacy method. Use put to populate the cache directly or get/peek to retrieve precalculated results."
+  )
   suspend fun start(
     contract: PrecalculationTaskContract,
     shouldReplaceExisting: Boolean = false,
@@ -89,6 +92,9 @@ interface OnboardingTaskCache : AutoCloseable {
 
   /** @see start */
   @CanIgnoreReturnValue
+  @Deprecated(
+    "Legacy method. Use put to populate the cache directly or get/peek to retrieve precalculated results."
+  )
   fun startAsync(
     contract: PrecalculationTaskContract,
     shouldReplaceExisting: Boolean = false,
@@ -105,6 +111,9 @@ interface OnboardingTaskCache : AutoCloseable {
    *   timeout.
    */
   @CanIgnoreReturnValue
+  @Deprecated(
+    "Legacy method. Use put to populate the cache directly or get/peek to retrieve precalculated results."
+  )
   suspend fun waitForCompleted(
     contract: PrecalculationTaskContract,
     timeout: Duration = Duration.ofSeconds(5),
@@ -112,6 +121,9 @@ interface OnboardingTaskCache : AutoCloseable {
 
   /** See [waitForCompleted]. */
   @CanIgnoreReturnValue
+  @Deprecated(
+    "Legacy method. Use put to populate the cache directly or get/peek to retrieve precalculated results."
+  )
   fun waitForCompletedAsync(
     contract: PrecalculationTaskContract,
     timeout: Duration = Duration.ofSeconds(5),
