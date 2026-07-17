@@ -24,8 +24,11 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.collections.set
 import kotlin.concurrent.withLock
 import kotlin.coroutines.CoroutineContext
+import kotlin.time.Duration
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -69,6 +72,97 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
 
   // Can be made private when a long-term solution for b/470292280 is discovered
   protected var shouldEmitUpdate = false
+
+  private var reservedWorker: OrchestratorWorker<ResultT, ContextT>? = null
+  private var reservedExpiry: Instant? = null
+  private var reservedJob: Job? = null
+
+  /** Clears any active worker reservation and cancels its expiration timer. */
+  internal fun clearReservedWorker() {
+    lock {
+      if (reservedWorker != null) {
+        Log.d(TAG, "Clearing reserved worker ${reservedWorker?.id}")
+        reservedWorker = null
+        reservedExpiry = null
+        reservedJob?.cancel()
+        reservedJob = null
+      }
+    }
+  }
+
+  /**
+   * Temporarily reserves exclusive execution time for [worker] so that other workers do not preempt
+   * UI launches while [worker] asynchronously processes an activity result.
+   *
+   * This prevents race conditions where fallback or lower-priority worker screens could prematurely
+   * launch before [worker] has finished executing its follow-up task.
+   *
+   * Note: Activity results are delivered sequentially on the main thread and processed under
+   * [lock], so only one worker can process a result and claim a reservation at a time.
+   *
+   * See b/532314925 for more details.
+   */
+  private fun reserveTimeForWorker(
+    worker: OrchestratorWorker<ResultT, ContextT>,
+    duration: Duration?,
+  ) {
+    check(lock.isHeldByCurrentThread)
+    if (
+      worker.state !is OrchestratorWorker.State.ExecutingTask<ContextT, *> &&
+        worker.state !is OrchestratorWorker.State.CleaningUp<ContextT, *>
+    ) {
+      Log.d(
+        TAG,
+        "Not reserving time for worker ${worker.id} because it is not executing a task (${worker.state})",
+      )
+      return
+    }
+    val reservedTimeInMs =
+      (duration?.takeIf { it > Duration.ZERO } ?: OrchestratedTask.CALLBACK_SHORT)
+        .inWholeMilliseconds
+    reservedWorker = worker
+    reservedExpiry = instantSource.instant().plusMillis(reservedTimeInMs)
+    Log.d(
+      TAG,
+      "Reserving time for worker ${worker.id} until $reservedExpiry ($reservedTimeInMs ms)",
+    )
+    reservedJob?.cancel()
+    reservedJob = scope.launch {
+      delay(reservedTimeInMs)
+      lock {
+        val worker = reservedWorker
+        if (worker != null) {
+          if (instantSource.instant() >= (reservedExpiry ?: Instant.MIN)) {
+            Log.d(TAG, "Reserved time expired for worker ${worker.id}")
+            clearReservedWorker()
+            shouldEmitUpdate = true
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Returns the worker that currently has an active, unexpired time reservation, or null if no
+   * worker is reserved.
+   *
+   * If a worker reservation exists but its time has expired, this method clears the reservation
+   * before returning null.
+   *
+   * While a worker is reserved, only that worker is permitted to launch UIs.
+   */
+  fun getReservedWorker(): OrchestratorWorker<ResultT, ContextT>? {
+    lock {
+      val worker = reservedWorker ?: return null
+      return if (instantSource.instant() >= (reservedExpiry ?: Instant.MIN)) {
+        Log.d(TAG, "Reserved time expired for worker ${worker.id}")
+        clearReservedWorker()
+        null
+      } else {
+        worker
+      }
+    }
+  }
 
   /** When true, all external methods are ignored and orchestration is stopped. */
   private var isShutdown = false
@@ -150,6 +244,18 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
 
   private fun onWorkerUpdate(worker: OrchestratorWorker<ResultT, ContextT>) {
     lock {
+      if (
+        reservedWorker == worker &&
+          worker.state !is OrchestratorWorker.State.ExecutingTask<*, *> &&
+          worker.state !is OrchestratorWorker.State.CleaningUp<*, *> &&
+          worker.state !is OrchestratorWorker.State.WaitingForActivityLaunch<*, *>
+      ) {
+        Log.d(
+          TAG,
+          "Reserved time for worker ${worker.id} fulfilled because state changed to ${worker.state}",
+        )
+        clearReservedWorker()
+      }
       when (val state = worker.state) {
         is OrchestratorWorker.State.Succeeded -> {
           recordActionResult(state.context, state.result)
@@ -240,23 +346,43 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
   /**
    * Returns the worker with the top priority that has a pending activity launch.
    *
-   * The priority of each worker is determined by worker 0's [WorkerForegroundPriorityConfig]. If no
-   * priority is specified for a worker, it defaults to 0. Workers with a priority of -1 are
-   * ignored. If multiple workers share the same highest priority, the worker with the largest
-   * worker ID is chosen.
+   * If a worker currently has an active time reservation (e.g. after receiving an activity result),
+   * only that reserved worker is evaluated for pending activity launches until its reservation
+   * expires.
+   *
+   * Otherwise, the priority of each worker is determined by worker 0's
+   * [WorkerForegroundPriorityConfig]. If no priority is specified for a worker, it defaults to 0.
+   * Workers with a priority of -1 are ignored. If multiple workers share the same highest priority,
+   * the worker with the largest worker ID is chosen.
    *
    * @return The [OrchestratorWorker] with the highest priority and a pending activity launch, or
    *   null if no such worker exists.
    */
   private fun getTopPriorityWorkerWithPendingActivity(): OrchestratorWorker<ResultT, ContextT>? {
     check(lock.isHeldByCurrentThread)
+    val reserved = getReservedWorker()
+    val candidateWorkers =
+      if (reserved != null) {
+        Log.d(
+          TAG,
+          "Only evaluating reserved worker ${reserved.id} for pending activity launch (state: ${reserved.state}).",
+        )
+        listOf(reserved)
+      } else {
+        Log.d(
+          TAG,
+          "No worker reservation active. Evaluating all workers for pending activity launch.",
+        )
+        workers
+      }
+
     val priorityConfig = getConfigForWorker(0)?.workerForegroundPriorityConfig
 
     Log.d(
       TAG,
       "Current worker 0 foreground priority config : $priorityConfig while determining top priority worker.",
     )
-    val candidates = workers.mapNotNull { worker ->
+    val candidates = candidateWorkers.mapNotNull { worker ->
       worker.peekPendingActivityLaunch()?.let {
         val state = worker.state as? OrchestratorWorker.State.WaitingForActivityLaunch<ContextT, *>
         if (state != null && !nextActionController.canLaunchUi(state.context)) {
@@ -291,6 +417,10 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
       if (checkIsShutdown()) return false
       for (worker in workers) {
         if (worker.confirmActivityLaunch(requestCode)) {
+          if (reservedWorker == worker) {
+            Log.d(TAG, "Clearing reserved worker ${worker.id} after activity launch confirmed")
+            clearReservedWorker()
+          }
           return true
         }
       }
@@ -323,7 +453,14 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
         // Pass the result to the first worker expecting it
         return when (val status = worker.onActivityResult(requestCode, resultCode, data)) {
           is ActivityResultStatus.Rejected -> continue
-          is ActivityResultStatus.Accepted,
+          is ActivityResultStatus.Accepted -> {
+
+            // worker to request time reservations.
+            if (worker.id == ESIM_WORKER_ID) {
+              reserveTimeForWorker(worker, status.currentTaskEstimatedDuration)
+            }
+            status
+          }
           is ActivityResultStatus.NeedsToGoBack -> status
         }
       }
@@ -382,6 +519,10 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
     check(lock.isHeldByCurrentThread)
     Log.d(TAG, "${Thread.currentThread().id} recordActionError($context, $error)")
 
+    // Defensively clear any active reservation so task failures immediately unblock worker
+    // evaluation.
+    clearReservedWorker()
+
     val toClear = nextActionController.recordError(context, error)
     clearWorkersWaitingForContext(context, removeMetadata = false)
     for (t in toClear) {
@@ -398,6 +539,10 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
   fun recordOrchestrationError(error: OrchestrationError.OrchestratorError) {
     lock {
       if (checkIsShutdown()) return
+
+      // Defensively clear any active reservation on system error so worker evaluation is not
+      // blocked.
+      clearReservedWorker()
 
       nextActionController.recordError(null, error)
       executeNextInsideLock()
@@ -451,6 +596,7 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
     Log.i(TAG, "call shutdown in orchestrator")
     lock {
       isShutdown = true
+      clearReservedWorker()
 
       for (worker in workers) {
         val state = worker.state
@@ -555,6 +701,7 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
 
   companion object {
     const val TAG = "Orchestrator"
+    private const val ESIM_WORKER_ID = 4
   }
 
   /** Interface used to listen for changes to an [Orchestrator]. */
