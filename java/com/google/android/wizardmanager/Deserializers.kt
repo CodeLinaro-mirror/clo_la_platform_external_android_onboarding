@@ -135,7 +135,28 @@ object Deserializers {
         val size = persistableBundle.getInt(SIZE_KEY)
 
         for (i in 0..<size) {
-          it.push(persistableBundle.getPersistable(i.toString(), WizardAction))
+          // Deserialize each entry defensively. A WizardStack is handed across process
+          // boundaries between onboarding binaries that can be at different versions (e.g. an
+          // updated, unbundled SetupWizard APK interacting with an older in-ROM OEM/Pixel
+          // SetupWizard APK). When the WizardAction serialization layout differs between those
+          // binaries, Parcel field skew can produce a malformed entry (e.g. missing SCRIPT_URI)
+          // or a null entry. Skip the unusable entry and keep the salvageable ones rather than
+          // aborting the whole onboarding session with a fatal crash.
+          try {
+            val action = persistableBundle.getPersistable(i.toString(), WizardAction)
+            if (action == null) {
+              WzmLog.w(
+                "Skipping null WizardStack entry at index $i, this could cause some actions/flows to be skipped."
+              )
+            } else {
+              it.push(action)
+            }
+          } catch (e: RuntimeException) {
+            WzmLog.e(
+              "Dropping malformed WizardStack entry at index $i, this could cause some actions/flows to be skipped.",
+              e,
+            )
+          }
         }
       }
   }
