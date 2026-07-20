@@ -21,6 +21,7 @@ android_library {
         "android_onboarding.utils.logging",
         "kotlinx-coroutines-core",
     ],
+    test_only: false,
     sdk_version: "system_current",
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",

@@ -13,6 +13,7 @@ android_library {
         "InputHandler.kt",
         "ResultHandler.kt",
     ],
+    test_only: false,
     sdk_version: "system_current",
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",

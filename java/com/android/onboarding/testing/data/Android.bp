@@ -42,6 +42,7 @@ android_library {
         "androidx.lifecycle_lifecycle-common",
         "kotlinx-coroutines-core",
     ],
+    test_only: true,
     sdk_version: "system_current",
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",

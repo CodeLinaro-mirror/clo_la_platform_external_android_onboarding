@@ -19,6 +19,7 @@ android_library {
         "android_onboarding.versions.annotations",
         "android_onboarding.versions.changes",
     ],
+    test_only: true,
     sdk_version: "system_current",
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",

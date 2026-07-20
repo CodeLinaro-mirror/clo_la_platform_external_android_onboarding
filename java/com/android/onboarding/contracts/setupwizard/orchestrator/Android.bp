@@ -28,6 +28,7 @@ android_library {
         "setupcompat",
         "wizard_manager.WizardManagerExtras",
     ],
+    test_only: false,
     sdk_version: "system_current",
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",

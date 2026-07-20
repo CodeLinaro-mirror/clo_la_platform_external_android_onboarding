@@ -15,6 +15,7 @@ java_library {
         "ExpeditedReason.kt",
         "ValidChangeId.kt",
     ],
+    test_only: false,
     sdk_version: "system_current",
     host_supported: true,
 }

@@ -21,6 +21,7 @@ java_library {
     plugins: [
         "android_onboarding.versions.change_collector",
     ],
+    test_only: false,
     sdk_version: "system_current",
     host_supported: true,
 }

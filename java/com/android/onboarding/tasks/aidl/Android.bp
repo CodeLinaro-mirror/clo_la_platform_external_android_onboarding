@@ -25,6 +25,7 @@ android_library {
         "android_onboarding.tasks.OnboardingTaskToken",
         "error_prone_annotations",
     ],
+    test_only: false,
     sdk_version: "system_current",
     aidl: {
         local_include_dirs: [
