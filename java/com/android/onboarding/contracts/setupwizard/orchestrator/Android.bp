@@ -9,6 +9,8 @@ android_library {
         "//visibility:public",
     ],
     srcs: [
+        "ComposableIowaWaitingScreenContract.kt",
+        "ComposableSpinnerWaitingScreenContract.kt",
         "IowaWaitingScreenContract.kt",
         "RecordActionResultContract.kt",
         "SetupWizardOrchestratorContract.kt",
