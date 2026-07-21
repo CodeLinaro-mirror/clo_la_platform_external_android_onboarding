@@ -433,11 +433,22 @@ public class WizardAction implements Parcelable, Persistable, StableEquality {
 
           WizardBranchArray branches =
               source.readParcelable(WizardBranchArray.class.getClassLoader());
-          WizardActionDependency dependencyTree =
-              source.readParcelable(WizardActionDependency.class.getClassLoader());
-          WizardActionDependency uiDependencyTree =
-              source.readParcelable(WizardActionDependency.class.getClassLoader());
-          OnboardingConfig config = source.readParcelable(OnboardingConfig.class.getClassLoader());
+
+          WizardActionDependency dependencyTree = null;
+          if (source.dataAvail() > 0) {
+            dependencyTree = source.readParcelable(WizardActionDependency.class.getClassLoader());
+          }
+
+          WizardActionDependency uiDependencyTree = null;
+          if (source.dataAvail() > 0) {
+            uiDependencyTree = source.readParcelable(WizardActionDependency.class.getClassLoader());
+          }
+
+          OnboardingConfig config = null;
+          if (source.dataAvail() > 0) {
+            config = source.readParcelable(OnboardingConfig.class.getClassLoader());
+          }
+
           return new WizardAction.Builder(scriptUri, index)
               .id(id)
               .uri(uri)
