@@ -15,6 +15,7 @@ android_library {
         "android_onboarding.utils.equality",
         "android_onboarding.utils.persistable",
     ],
+    test_only: false,
     sdk_version: "system_current",
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",

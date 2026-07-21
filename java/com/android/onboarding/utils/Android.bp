@@ -19,6 +19,7 @@ android_library {
         "error_prone_annotations",
         "kotlinx-coroutines-core",
     ],
+    test_only: false,
     sdk_version: "system_current",
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",
@@ -34,6 +35,7 @@ android_library {
     srcs: [
         "LazyBuilder.kt",
     ],
+    test_only: false,
     sdk_version: "system_current",
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",
@@ -52,6 +54,7 @@ android_library {
     static_libs: [
         "androidx.annotation_annotation",
     ],
+    test_only: false,
     sdk_version: "system_current",
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",
@@ -70,6 +73,7 @@ java_library {
     static_libs: [
         "android_onboarding.contracts.annotations.opt_in",
     ],
+    test_only: false,
     sdk_version: "system_current",
     host_supported: true,
 }
@@ -82,6 +86,7 @@ java_library {
     srcs: [
         "Equality.kt",
     ],
+    test_only: false,
     sdk_version: "system_current",
     host_supported: true,
 }
@@ -97,6 +102,7 @@ java_library {
     static_libs: [
         "guava",
     ],
+    test_only: false,
     sdk_version: "system_current",
     host_supported: true,
 }
@@ -109,6 +115,7 @@ java_library {
     srcs: [
         "time.kt",
     ],
+    test_only: false,
     sdk_version: "system_current",
     host_supported: true,
 }

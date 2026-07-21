@@ -14,6 +14,7 @@ android_library {
     exported_plugins: [
         "android_onboarding.utils.persistable.annotations.plugin",
     ],
+    test_only: false,
     sdk_version: "system_current",
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",
@@ -33,6 +34,7 @@ android_library {
         "android_onboarding.utils.persistable",
         "android_onboarding.utils.persistable.annotations.annotations_lib",
     ],
+    test_only: false,
     sdk_version: "system_current",
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",
@@ -70,6 +72,7 @@ java_library {
     srcs: [
         "annotations.kt",
     ],
+    test_only: false,
     sdk_version: "system_current",
     host_supported: true,
 }
@@ -77,7 +80,7 @@ java_library {
 java_plugin {
     name: "android_onboarding.utils.persistable.annotations.plugin",
     visibility: [
-        "//visibility:private",
+        "//external/android_onboarding:__subpackages__",
     ],
     static_libs: [
         "android_onboarding.utils.persistable.annotations.processor_lib",

@@ -26,6 +26,7 @@ android_library {
         "android_onboarding.utils.persistable.annotations",
         "androidx.annotation_annotation",
     ],
+    test_only: false,
     sdk_version: "system_current",
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",
@@ -50,6 +51,7 @@ android_library {
         "android_onboarding.contracts.annotations",
         "android_onboarding.nodes.ref",
     ],
+    test_only: false,
     sdk_version: "system_current",
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",
@@ -74,6 +76,7 @@ java_library {
     static_libs: [
         "androidx.annotation_annotation",
     ],
+    test_only: false,
     sdk_version: "system_current",
     host_supported: true,
 }

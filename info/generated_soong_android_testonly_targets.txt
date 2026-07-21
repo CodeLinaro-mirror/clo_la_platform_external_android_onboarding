@@ -1,0 +1,8 @@
+"android_onboarding.contracts.testing",
+"android_onboarding.control.testing",
+"android_onboarding.datastore.testing",
+"android_onboarding.flags.testing",
+"android_onboarding.tasks.testing",
+"android_onboarding.testing",
+"android_onboarding.testing.data",
+"android_onboarding.versions.testing",

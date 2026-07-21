@@ -28,6 +28,7 @@ android_library {
         "kotlin-reflect",
         "truth",
     ],
+    test_only: true,
     sdk_version: "system_current",
     dont_merge_manifests: true,
     manifest: "AndroidManifest.xml",

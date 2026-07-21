@@ -13,6 +13,7 @@ java_library {
         "StableEnvironmentReason.kt",
         "UniqueKey.kt",
     ],
+    test_only: false,
     sdk_version: "system_current",
     host_supported: true,
 }

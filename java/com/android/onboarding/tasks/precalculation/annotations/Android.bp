@@ -19,6 +19,7 @@ android_library {
         "android_onboarding.utils.persistable",
         "android_onboarding.utils.persistable.annotations",
     ],
+    test_only: false,
     sdk_version: "system_current",
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",

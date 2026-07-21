@@ -19,6 +19,7 @@ android_library {
         "kotlinx_coroutines_guava",
         "kotlinx_coroutines_test",
     ],
+    test_only: true,
     sdk_version: "system_current",
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",

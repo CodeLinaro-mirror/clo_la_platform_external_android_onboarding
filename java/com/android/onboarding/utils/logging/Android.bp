@@ -14,6 +14,7 @@ android_library {
     static_libs: [
         "error_prone_annotations",
     ],
+    test_only: false,
     sdk_version: "system_current",
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",

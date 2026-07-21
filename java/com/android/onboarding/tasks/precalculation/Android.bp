@@ -35,6 +35,7 @@ android_library {
         "kotlinx-coroutines-core",
         "kotlinx_coroutines_guava",
     ],
+    test_only: false,
     sdk_version: "system_current",
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",
@@ -56,6 +57,7 @@ android_library {
         "android_onboarding.tasks.OnboardingTaskContract",
         "android_onboarding.utils.persistable",
     ],
+    test_only: false,
     sdk_version: "system_current",
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",
@@ -74,6 +76,7 @@ android_library {
     static_libs: [
         "android_onboarding.utils.persistable",
     ],
+    test_only: false,
     sdk_version: "system_current",
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",
