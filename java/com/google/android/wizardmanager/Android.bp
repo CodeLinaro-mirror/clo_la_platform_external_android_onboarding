@@ -36,7 +36,7 @@ android_library {
     dont_merge_manifests: true,
     manifest: "AndroidManifest.xml",
     min_sdk_version: "23",
-    target_sdk_version: "36",
+    target_sdk_version: "37",
     resource_dirs: [
         "res",
     ],

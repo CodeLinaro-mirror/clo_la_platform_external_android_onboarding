@@ -12,6 +12,7 @@ android_library {
         "AsyncPrecalculationTask.kt",
         "LegacyOnboardingTaskCache.kt",
         "OnboardingTaskCache.kt",
+        "PersistentOnboardingTaskCache.kt",
         "PrecalculationTask.kt",
         "PrecalculationUtils.kt",
         "TypedPrecalculationTaskContract.kt",
@@ -19,6 +20,7 @@ android_library {
     static_libs: [
         "android_onboarding.contracts",
         "android_onboarding.contracts.annotations",
+        "android_onboarding.datastore",
         "android_onboarding.nodes",
         "android_onboarding.tasks.OnboardingTask",
         "android_onboarding.tasks.OnboardingTaskManager",
@@ -40,7 +42,7 @@ android_library {
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",
     min_sdk_version: "23",
-    target_sdk_version: "36",
+    target_sdk_version: "37",
 }
 
 android_library {
@@ -62,7 +64,7 @@ android_library {
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",
     min_sdk_version: "23",
-    target_sdk_version: "36",
+    target_sdk_version: "37",
 }
 
 android_library {
@@ -81,5 +83,5 @@ android_library {
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",
     min_sdk_version: "23",
-    target_sdk_version: "36",
+    target_sdk_version: "37",
 }

@@ -3,5 +3,5 @@
           package="com.android.onboarding.control"
           android:versionCode="1">
 
-  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36"/>
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="37"/>
 </manifest>

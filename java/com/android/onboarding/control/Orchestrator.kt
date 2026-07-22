@@ -16,9 +16,11 @@ import com.android.onboarding.utils.persistable.PersistableDeserializer
 import com.android.onboarding.utils.persistable.getPersistableMap
 import com.android.onboarding.utils.persistable.putPersistableMap
 import com.android.onboarding.versions.OnboardingChanges
+import com.android.onboarding.versions.changes.MAXIMUM_CONCURRENCY
 import com.google.errorprone.annotations.CanIgnoreReturnValue
 import java.time.Instant
 import java.util.UUID
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.collections.set
@@ -213,7 +215,7 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
   // Lazy to allow nextActionController initialisation (also requires everything which depends on
   // worker to be lazy)
   @VisibleForTesting(VisibleForTesting.PROTECTED)
-  val workers by lazy {
+  val fixedWorkers by lazy {
     (0 until nextActionController.supportedWorkers).map { workerId ->
       OrchestratorWorker(
           workerId,
@@ -228,6 +230,16 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
         .apply { registerWorkerUpdateListener(this@Orchestrator::onWorkerUpdate) }
     }
   }
+
+  val dynamicWorkers = CopyOnWriteArrayList<OrchestratorWorker<ResultT, ContextT>>()
+
+  val workers: List<OrchestratorWorker<ResultT, ContextT>>
+    get() =
+      if (onboardingChanges.currentProcessSupportsChange(MAXIMUM_CONCURRENCY)) {
+        dynamicWorkers
+      } else {
+        fixedWorkers
+      }
 
   /**
    * Once we have a better solution for managing dependencies from metadata this will be made
