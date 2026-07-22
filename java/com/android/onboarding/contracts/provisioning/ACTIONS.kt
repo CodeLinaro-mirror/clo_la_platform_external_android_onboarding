@@ -15,9 +15,8 @@ object ACTIONS {
   inline val ACTION_ADD_DEVICE_ADMIN: String
     get() = DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val ACTION_SET_PROFILE_OWNER: String
-    get() = DevicePolicyManager.ACTION_SET_PROFILE_OWNER
+    get() = "android.app.action.SET_PROFILE_OWNER"
 
   inline val ACTION_DEVICE_OWNER_CHANGED: String
     get() = DevicePolicyManager.ACTION_DEVICE_OWNER_CHANGED
@@ -30,13 +29,11 @@ object ACTIONS {
   inline val ACTION_ADMIN_POLICY_COMPLIANCE: String
     get() = DevicePolicyManager.ACTION_ADMIN_POLICY_COMPLIANCE
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val ACTION_UPDATE_DEVICE_POLICY_MANAGEMENT_ROLE_HOLDER: String
-    get() = DevicePolicyManager.ACTION_UPDATE_DEVICE_POLICY_MANAGEMENT_ROLE_HOLDER
+    get() = "android.app.action.UPDATE_DEVICE_POLICY_MANAGEMENT_ROLE_HOLDER"
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val ACTION_ESTABLISH_NETWORK_CONNECTION: String
-    get() = DevicePolicyManager.ACTION_ESTABLISH_NETWORK_CONNECTION
+    get() = "android.app.action.ESTABLISH_NETWORK_CONNECTION"
 
   @get:RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
   inline val ACTION_DEVICE_FINANCING_STATE_CHANGED: String
@@ -50,21 +47,17 @@ object ACTIONS {
   inline val ACTION_PROVISIONING_COMPLETED: String
     get() = "android.app.action.PROVISIONING_COMPLETED"
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val ACTION_PROVISION_MANAGED_DEVICE_FROM_TRUSTED_SOURCE: String
-    get() = DevicePolicyManager.ACTION_PROVISION_MANAGED_DEVICE_FROM_TRUSTED_SOURCE
+    get() = "android.app.action.PROVISION_MANAGED_DEVICE_FROM_TRUSTED_SOURCE"
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val ACTION_ROLE_HOLDER_PROVISION_MANAGED_DEVICE_FROM_TRUSTED_SOURCE: String
-    get() = DevicePolicyManager.ACTION_ROLE_HOLDER_PROVISION_MANAGED_DEVICE_FROM_TRUSTED_SOURCE
+    get() = "android.app.action.ROLE_HOLDER_PROVISION_MANAGED_DEVICE_FROM_TRUSTED_SOURCE"
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val ACTION_PROVISION_FINANCED_DEVICE: String
-    get() = DevicePolicyManager.ACTION_PROVISION_FINANCED_DEVICE
+    get() = "android.app.action.PROVISION_FINANCED_DEVICE"
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val ACTION_PROVISION_FINALIZATION: String
-    get() = DevicePolicyManager.ACTION_PROVISION_FINALIZATION
+    get() = "android.app.action.PROVISION_FINALIZATION"
 
   @Deprecated("Deprecated in DevicePolicyManager")
   inline val ACTION_PROVISION_MANAGED_DEVICE: String
@@ -81,13 +74,11 @@ object ACTIONS {
   inline val ACTION_PROVISION_MANAGED_PROFILE: String
     get() = DevicePolicyManager.ACTION_PROVISION_MANAGED_PROFILE
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val ACTION_ROLE_HOLDER_PROVISION_MANAGED_PROFILE: String
-    get() = DevicePolicyManager.ACTION_ROLE_HOLDER_PROVISION_MANAGED_PROFILE
+    get() = "android.app.action.ROLE_HOLDER_PROVISION_MANAGED_PROFILE"
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val ACTION_ROLE_HOLDER_PROVISION_FINALIZATION: String
-    get() = DevicePolicyManager.ACTION_ROLE_HOLDER_PROVISION_FINALIZATION
+    get() = "android.app.action.ROLE_HOLDER_PROVISION_FINALIZATION"
 
   /** @see com.android.managedprovisioning.common.Globals.ACTION_RESUME_PROVISIONING */
   inline val ACTION_RESUME_PROVISIONING: String

@@ -23,7 +23,7 @@ data class PersistableBitmap(val value: Bitmap) : Persistable, StableEquality {
     private const val KEY = "value"
 
     private fun fromByteString(string: String): PersistableBitmap {
-      val data = Base64.getDecoder().decode(string)
+      @Suppress("NewApi") val data = Base64.getDecoder().decode(string)
       val bitmap = BitmapFactory.decodeByteArray(data, 0, data.size)
       return PersistableBitmap(bitmap)
     }

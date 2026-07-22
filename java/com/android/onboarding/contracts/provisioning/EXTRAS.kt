@@ -92,23 +92,19 @@ object EXTRAS {
   inline val EXTRA_PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION: String
     get() = DevicePolicyManager.EXTRA_PROVISIONING_DEVICE_ADMIN_PACKAGE_DOWNLOAD_LOCATION
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val EXTRA_PROVISIONING_ORGANIZATION_NAME: String
-    get() = DevicePolicyManager.EXTRA_PROVISIONING_ORGANIZATION_NAME
+    get() = "android.app.extra.PROVISIONING_ORGANIZATION_NAME"
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val EXTRA_PROVISIONING_SUPPORT_URL: String
-    get() = DevicePolicyManager.EXTRA_PROVISIONING_SUPPORT_URL
+    get() = "android.app.extra.PROVISIONING_SUPPORT_URL"
 
   @Deprecated("Deprecated in DevicePolicyManager")
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val EXTRA_PROVISIONING_DEVICE_ADMIN_PACKAGE_LABEL: String
-    get() = DevicePolicyManager.EXTRA_PROVISIONING_DEVICE_ADMIN_PACKAGE_LABEL
+    get() = "android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_LABEL"
 
   @Deprecated("Deprecated in DevicePolicyManager")
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val EXTRA_PROVISIONING_DEVICE_ADMIN_PACKAGE_ICON_URI: String
-    get() = DevicePolicyManager.EXTRA_PROVISIONING_DEVICE_ADMIN_PACKAGE_ICON_URI
+    get() = "android.app.extra.PROVISIONING_DEVICE_ADMIN_PACKAGE_ICON_URI"
 
   inline val EXTRA_PROVISIONING_DEVICE_ADMIN_MINIMUM_VERSION_CODE: String
     get() = DevicePolicyManager.EXTRA_PROVISIONING_DEVICE_ADMIN_MINIMUM_VERSION_CODE
@@ -151,13 +147,11 @@ object EXTRAS {
   inline val EXTRA_PROVISIONING_USE_MOBILE_DATA: String
     get() = DevicePolicyManager.EXTRA_PROVISIONING_USE_MOBILE_DATA
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val EXTRA_PROVISIONING_TRIGGER: String
-    get() = DevicePolicyManager.EXTRA_PROVISIONING_TRIGGER
+    get() = "android.app.extra.PROVISIONING_TRIGGER"
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val EXTRA_PROFILE_OWNER_NAME: String
-    get() = DevicePolicyManager.EXTRA_PROFILE_OWNER_NAME
+    get() = "android.app.extra.PROFILE_OWNER_NAME"
 
   inline val EXTRA_DEVICE_ADMIN: String
     get() = DevicePolicyManager.EXTRA_DEVICE_ADMIN
@@ -171,32 +165,27 @@ object EXTRAS {
   inline val EXTRA_PROVISIONING_MODE: String
     get() = DevicePolicyManager.EXTRA_PROVISIONING_MODE
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val EXTRA_PROVISIONING_SUPPORTED_MODES: String
-    get() = DevicePolicyManager.EXTRA_PROVISIONING_SUPPORTED_MODES
+    get() = "android.app.extra.PROVISIONING_SUPPORTED_MODES"
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val EXTRA_PROVISIONING_SKIP_OWNERSHIP_DISCLAIMER: String
-    get() = DevicePolicyManager.EXTRA_PROVISIONING_SKIP_OWNERSHIP_DISCLAIMER
+    get() = "android.app.extra.PROVISIONING_SKIP_OWNERSHIP_DISCLAIMER"
 
   inline val EXTRA_PROVISIONING_ALLOWED_PROVISIONING_MODES: String
     get() = DevicePolicyManager.EXTRA_PROVISIONING_ALLOWED_PROVISIONING_MODES
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val EXTRA_PROVISIONING_RETURN_BEFORE_POLICY_COMPLIANCE: String
-    get() = DevicePolicyManager.EXTRA_PROVISIONING_RETURN_BEFORE_POLICY_COMPLIANCE
+    get() = "android.app.extra.PROVISIONING_RETURN_BEFORE_POLICY_COMPLIANCE"
 
   @Deprecated("Deprecated in DevicePolicyManager")
   inline val EXTRA_PROVISIONING_KEEP_SCREEN_ON: String
     get() = DevicePolicyManager.EXTRA_PROVISIONING_KEEP_SCREEN_ON
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val EXTRA_ROLE_HOLDER_UPDATE_RESULT_CODE: String
-    get() = DevicePolicyManager.EXTRA_ROLE_HOLDER_UPDATE_RESULT_CODE
+    get() = "android.app.extra.ROLE_HOLDER_UPDATE_RESULT_CODE"
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val EXTRA_PROVISIONING_ROLE_HOLDER_CUSTOM_USER_CONSENT_INTENT: String
-    get() = DevicePolicyManager.EXTRA_PROVISIONING_ROLE_HOLDER_CUSTOM_USER_CONSENT_INTENT
+    get() = "android.app.extra.PROVISIONING_ROLE_HOLDER_CUSTOM_USER_CONSENT_INTENT"
 
   /**
    * Cannot link against it directly because it's marked as `@hidden` without `@SystemApi`
@@ -206,36 +195,29 @@ object EXTRAS {
   inline val EXTRA_PROVISIONING_ACTION: String
     get() = "android.app.extra.PROVISIONING_ACTION"
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val EXTRA_ROLE_HOLDER_STATE: String
-    get() = DevicePolicyManager.EXTRA_ROLE_HOLDER_STATE
+    get() = "android.app.extra.ROLE_HOLDER_STATE"
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val EXTRA_FORCE_UPDATE_ROLE_HOLDER: String
-    get() = DevicePolicyManager.EXTRA_FORCE_UPDATE_ROLE_HOLDER
+    get() = "android.app.extra.FORCE_UPDATE_ROLE_HOLDER"
 
   inline val EXTRA_PROVISIONING_ALLOW_OFFLINE: String
     get() = DevicePolicyManager.EXTRA_PROVISIONING_ALLOW_OFFLINE
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val EXTRA_PROVISIONING_ROLE_HOLDER_PACKAGE_DOWNLOAD_LOCATION: String
-    get() = DevicePolicyManager.EXTRA_PROVISIONING_ROLE_HOLDER_PACKAGE_DOWNLOAD_LOCATION
+    get() = "android.app.extra.PROVISIONING_ROLE_HOLDER_PACKAGE_DOWNLOAD_LOCATION"
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val EXTRA_PROVISIONING_ROLE_HOLDER_SIGNATURE_CHECKSUM: String
-    get() = DevicePolicyManager.EXTRA_PROVISIONING_ROLE_HOLDER_SIGNATURE_CHECKSUM
+    get() = "android.app.extra.PROVISIONING_ROLE_HOLDER_SIGNATURE_CHECKSUM"
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val EXTRA_PROVISIONING_ROLE_HOLDER_PACKAGE_DOWNLOAD_COOKIE_HEADER: String
-    get() = DevicePolicyManager.EXTRA_PROVISIONING_ROLE_HOLDER_PACKAGE_DOWNLOAD_COOKIE_HEADER
+    get() = "android.app.extra.PROVISIONING_ROLE_HOLDER_PACKAGE_DOWNLOAD_COOKIE_HEADER"
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val EXTRA_PROVISIONING_ROLE_HOLDER_EXTRAS_BUNDLE: String
-    get() = DevicePolicyManager.EXTRA_PROVISIONING_ROLE_HOLDER_EXTRAS_BUNDLE
+    get() = "android.app.extra.PROVISIONING_ROLE_HOLDER_EXTRAS_BUNDLE"
 
-  @get:Suppress("UNRESOLVED_REFERENCE")
   inline val EXTRA_ROLE_HOLDER_PROVISIONING_INITIATOR_PACKAGE: String
-    get() = DevicePolicyManager.EXTRA_ROLE_HOLDER_PROVISIONING_INITIATOR_PACKAGE
+    get() = "android.app.extra.ROLE_HOLDER_PROVISIONING_INITIATOR_PACKAGE"
 
   inline val EXTRA_RESULT_LAUNCH_INTENT: String
     get() = DevicePolicyManager.EXTRA_RESULT_LAUNCH_INTENT

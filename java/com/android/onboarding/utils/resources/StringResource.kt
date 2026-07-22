@@ -9,6 +9,7 @@ import com.android.onboarding.utils.persistable.Persistable
 import com.android.onboarding.utils.persistable.PersistableDeserializer
 
 /** A [String] which can either be provided directly or reference a string resource. */
+@ExposedCopyVisibility
 data class StringResource
 internal constructor(
   // Because of the constructors one of these will be non-null

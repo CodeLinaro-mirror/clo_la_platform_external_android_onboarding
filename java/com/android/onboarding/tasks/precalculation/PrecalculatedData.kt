@@ -11,6 +11,7 @@ import com.android.onboarding.utils.persistable.PersistableDeserializer
  * The data contained is only for use by the component which produced it. Other components should
  * only pass this along as a [PrecalculatedData] and should not read the data.
  */
+@ExposedCopyVisibility
 data class PrecalculatedData private constructor(private val data: PersistableBundle) :
   Persistable {
   constructor(persistable: Persistable) : this(persistable.toPersistableBundle())

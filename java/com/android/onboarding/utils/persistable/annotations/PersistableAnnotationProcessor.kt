@@ -3,11 +3,14 @@ package com.android.onboarding.utils.persistable.annotations
 import com.google.auto.service.AutoService
 import com.squareup.kotlinpoet.FileSpec
 import javax.annotation.processing.AbstractProcessor
+import javax.annotation.processing.Messager
 import javax.annotation.processing.RoundEnvironment
 import javax.annotation.processing.SupportedAnnotationTypes
 import javax.lang.model.SourceVersion
+import javax.lang.model.element.Element
 import javax.lang.model.element.ElementKind
 import javax.lang.model.element.TypeElement
+import javax.tools.Diagnostic
 
 @SupportedAnnotationTypes(
   "com.android.onboarding.utils.persistable.annotations.PersistableAnnotation"
@@ -47,4 +50,9 @@ class PersistableAnnotationProcessor : AbstractProcessor() {
     val type = generator.generate() ?: return null
     return FileSpec.builder(generator.genType).addType(type).build()
   }
+
+  private fun Messager.printError(msg: CharSequence) = printMessage(Diagnostic.Kind.ERROR, msg)
+
+  private fun Messager.printError(msg: CharSequence, e: Element) =
+    printMessage(Diagnostic.Kind.ERROR, msg, e)
 }
