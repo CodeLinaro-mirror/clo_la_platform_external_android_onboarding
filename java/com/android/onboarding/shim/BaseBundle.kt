@@ -15,6 +15,14 @@ abstract class BaseBundle {
 
   fun getLong(k: String?, default: Long? = null): Long = unsupported
 
+  fun putDouble(k: String?, v: Double): Unit = unsupported
+
+  fun getDouble(k: String?, default: Double? = null): Double = unsupported
+
+  fun putBoolean(k: String?, v: Boolean): Unit = unsupported
+
+  fun getBoolean(k: String?, default: Boolean? = null): Boolean = unsupported
+
   fun putString(k: String?, v: String?): Unit = unsupported
 
   fun getString(k: String?): String? = unsupported

@@ -17,6 +17,7 @@ import com.squareup.kotlinpoet.TypeName
 import com.squareup.kotlinpoet.TypeSpec
 import com.squareup.kotlinpoet.asClassName
 import com.squareup.kotlinpoet.asTypeName
+import javax.annotation.processing.Messager
 import javax.annotation.processing.ProcessingEnvironment
 import javax.lang.model.AnnotatedConstruct
 import javax.lang.model.element.AnnotationMirror
@@ -29,6 +30,7 @@ import javax.lang.model.type.ArrayType
 import javax.lang.model.type.DeclaredType
 import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
+import javax.tools.Diagnostic
 import kotlin.reflect.KProperty
 
 @OptIn(DelicateKotlinPoetApi::class)
@@ -100,7 +102,8 @@ class PersistableAnnotationGenerator(
       """
       |Generated from [%1T]
       |
-      |@see %1T"""
+      |@see %1T
+      """
         .trimMargin(),
       sourceType,
     )
@@ -133,14 +136,13 @@ class PersistableAnnotationGenerator(
     properties: List<AnnotationProperty>,
   ) {
     val sourceName = "source"
-    val thisArgs =
-      properties.map {
-        CodeBlock.of(
-          "%L = %L",
-          it.name,
-          it.generator.wrap(CodeBlock.of("%L.%L", sourceName, it.name)),
-        )
-      }
+    val thisArgs = properties.map {
+      CodeBlock.of(
+        "%L = %L",
+        it.name,
+        it.generator.wrap(CodeBlock.of("%L.%L", sourceName, it.name)),
+      )
+    }
     FunSpec.constructorBuilder()
       .addParameter(sourceName, sourceType)
       .callThisConstructor(thisArgs)
@@ -148,7 +150,8 @@ class PersistableAnnotationGenerator(
         """
         |Construct [%2T] from [%1L] values.
         |
-        |@param %1L actual annotation to use for value extraction."""
+        |@param %1L actual annotation to use for value extraction.
+        """
           .trimMargin(),
         sourceName,
         genType,
@@ -163,10 +166,9 @@ class PersistableAnnotationGenerator(
   ) {
     if (meta.lossy) return
     builder.addSuperinterface(AnnotationProvider::class.asTypeName().parameterizedBy(sourceType))
-    val parameters =
-      properties.map {
-        CodeBlock.of("%L = %L", it.name, it.generator.unwrap(CodeBlock.of("%L", it.name)))
-      }
+    val parameters = properties.map {
+      CodeBlock.of("%L = %L", it.name, it.generator.unwrap(CodeBlock.of("%L", it.name)))
+    }
     val code = CodeBlock.builder().add("return %T(", sourceType)
     for (parameter in parameters) code.add("\n\t%L,", parameter)
     code.add("\n)")
@@ -225,7 +227,8 @@ class PersistableAnnotationGenerator(
       PropertySpec.builder("Delegate", Type.PersistableDelegate.parameterizedBy(sourceType))
         .addKdoc(
           """
-          |A [%T] for direct [%T] serialization and deserialization."""
+          |A [%T] for direct [%T] serialization and deserialization.
+          """
             .trimMargin(),
           Type.PersistableDelegate,
           sourceType,
@@ -236,7 +239,8 @@ class PersistableAnnotationGenerator(
           |object: %2T<%1T>, %3T<%1T> by %4T {
           |  override fun fromPersistableBundle(persistableBundle: PersistableBundle) =
           |    %4T.fromPersistableBundle(persistableBundle).toAnnotation()
-          |}"""
+          |}
+          """
             .trimMargin(),
           sourceType,
           Type.PersistableDelegate,
@@ -438,19 +442,17 @@ class PersistableAnnotationGenerator(
           PersistableAnnotation.ExtractMetadata::annotations
         )
         .assumeNotNull()
-    val targetData: List<Triple<ClassName, ClassName, String>> =
-      targetAnnotationTypes.map { type ->
-        val declaration =
-          ((type.value as? DeclaredType)?.asElement() as? TypeElement).assumeNotNull()
-        val meta =
-          declaration
-            .getAnnotation(PersistableAnnotation::class.java)
-            .assumeNotNull(
-              "Extraction target ${declaration.qualifiedName} is marked as ${PersistableAnnotation::class.simpleName}"
-            )
-        val key = generateSourceId(declaration, meta)
-        Triple(declaration.asClassName(), serializerName(declaration, meta), key)
-      }
+    val targetData: List<Triple<ClassName, ClassName, String>> = targetAnnotationTypes.map { type ->
+      val declaration = ((type.value as? DeclaredType)?.asElement() as? TypeElement).assumeNotNull()
+      val meta =
+        declaration
+          .getAnnotation(PersistableAnnotation::class.java)
+          .assumeNotNull(
+            "Extraction target ${declaration.qualifiedName} is marked as ${PersistableAnnotation::class.simpleName}"
+          )
+      val key = generateSourceId(declaration, meta)
+      Triple(declaration.asClassName(), serializerName(declaration, meta), key)
+    }
 
     val targets = CodeBlock.builder().add("arrayOf(")
     val converters = CodeBlock.builder().add("mapOf(")
@@ -578,4 +580,9 @@ class PersistableAnnotationGenerator(
     val persistableKey: String =
       propertyDeclaration.getAnnotation(PersistableAnnotation.Key::class.java)?.key ?: name
   }
+
+  private fun Messager.printError(msg: CharSequence) = printMessage(Diagnostic.Kind.ERROR, msg)
+
+  private fun Messager.printError(msg: CharSequence, e: Element) =
+    printMessage(Diagnostic.Kind.ERROR, msg, e)
 }

@@ -17,7 +17,6 @@ import com.android.onboarding.utils.persistable.Persistable
 import com.android.onboarding.utils.persistable.PersistableDeserializer
 import com.android.onboarding.utils.persistable.PersistableIntent
 
-
 /**
  * A wrapper packaging a prepared contract launch with its arguments and necessary onboarding
  * metadata. Note that multiple invocations of this pending contract will use the same
@@ -39,7 +38,6 @@ sealed interface PendingContract<R> : Parcelable, NodeRef, Persistable, StableEq
   fun toEventArgument(): Any? = ERASED_ARGUMENT
 
   companion object : PersistableDeserializer<Erased<*>> by Erased
-
 
   interface Activity<R> : PendingContract<R>, LaunchableActivityForResult<Unit, R> {
     override fun erase(): ErasedActivity = PendingActivityContract(toIntent())
@@ -77,13 +75,11 @@ sealed interface PendingContract<R> : Parcelable, NodeRef, Persistable, StableEq
       override fun launcher(
         input: ErasedActivity
       ): ActivityLauncherForResult<ErasedActivity, ActivityResult> =
-        input.launcher(Unit).mapInput(
-          mapEventArgument = ErasedActivity::toEventArgument
-        ) { /* noop as we're converting to Unit */
+        input.launcher(Unit).mapInput(mapEventArgument = ErasedActivity::toEventArgument) {
+          /* noop as we're converting to Unit */
         }
     }
   }
-
 
   interface Task<R> : PendingContract<R>, BackgroundLaunchableForResult<Unit, R>, StableEquality {
     /** Erase this [PendingContract] and make it serializable. */
@@ -104,7 +100,6 @@ sealed interface PendingContract<R> : Parcelable, NodeRef, Persistable, StableEq
    * @see ErasedActivity
    * @see ErasedTask
    */
-
   sealed interface Erased<Raw> : Persistable, Parcelable, NodeRef, StableEquality {
     /**
      * Resolve the future results of this [PendingContract] with the given [ResultHandler] to make
@@ -136,7 +131,6 @@ sealed interface PendingContract<R> : Parcelable, NodeRef, Persistable, StableEq
    * @see Erased
    * @see Activity
    */
-
   sealed interface ErasedActivity : Activity<ActivityResult>, Erased<ActivityResult> {
     /**
      * Resolve the future results of this activity with the given [ResultHandler] to make it
@@ -169,7 +163,6 @@ sealed interface PendingContract<R> : Parcelable, NodeRef, Persistable, StableEq
    * @see Erased
    * @see Task
    */
-
   sealed interface ErasedTask : Task<PersistableBundle>, Erased<PersistableBundle> {
     /**
      * Resolve the future results of this task with the given [ResultHandler] to make it typesafe.
