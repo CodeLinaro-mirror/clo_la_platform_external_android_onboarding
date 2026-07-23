@@ -85,9 +85,9 @@ abstract class OnboardingActivityApiContract<I, O> :
       ?: error("${delegate::class.qualifiedName} is missing OnboardingNode annotation")
   }
 
-  final override val nodeComponent: String by lazy(metadata::component)
+  final override val nodeComponent: String by lazy { metadata.component }
 
-  final override val nodeName by lazy(metadata::name)
+  final override val nodeName by lazy { metadata.name }
 
   final override fun toActivityResultContract() = this
 
