@@ -67,8 +67,8 @@ abstract class OnboardingTaskContract<I, O> : BaseOnboardingTaskContract<I, O>()
       emptyArray()
     }
   }
-  final override val nodeComponent: String by lazy(metadata::component)
-  final override val nodeName: String by lazy(metadata::name)
+  final override val nodeComponent: String by lazy { metadata.component }
+  final override val nodeName: String by lazy { metadata.name }
   final override val taskServiceIntent: PersistableIntent by lazy { prepareBindingIntent(this) }
 
   override fun toString(): String = "OnboardingTaskContract(${identity()})"

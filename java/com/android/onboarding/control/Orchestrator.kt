@@ -372,6 +372,7 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
    */
   private fun getTopPriorityWorkerWithPendingActivity(): OrchestratorWorker<ResultT, ContextT>? {
     check(lock.isHeldByCurrentThread)
+
     val reserved = getReservedWorker()
     val candidateWorkers =
       if (reserved != null) {
@@ -662,6 +663,7 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
     if (checkIsShutdown()) return
     val callId = UUID.randomUUID().mostSignificantBits
     Log.d(TAG, "${Thread.currentThread().id} $callId executeNext()")
+
     for ((index, worker) in workers.withIndex()) {
       if (worker.state !is OrchestratorWorker.State.Available) {
         Log.d(TAG, "worker $index is not available (${worker.state})")

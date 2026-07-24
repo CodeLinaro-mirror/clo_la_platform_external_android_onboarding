@@ -84,13 +84,34 @@ interface NextActionController<ResultT, ContextT : Persistable> {
    * @param worker The worker ID to get the nextAction for. This method must be called for all IDs
    *   from 0 to [supportedWorkers] - 1.
    */
+  @Deprecated("Use nextAction with alreadyProcessedContexts instead.")
   fun nextAction(worker: Int): NextAction.Local<ContextT>?
+
+  /**
+   * Get the next action to launch.
+   *
+   * Repeated calls to this method without action on the results should in general return the same
+   * result each time. That is, querying to find the next action should not change the state
+   * - only acting upon the results of that query should do that.
+   *
+   * If there is nothing to execute then null will be returned.
+   *
+   * When an action is returned here, either the foreground or background action should be launched
+   * and then [recordActionResult] called passing back in the attached context.
+   *
+   * @param alreadyProcessedContexts The set of contexts that have already been processed. This set
+   *   will contain all contexts that have been returned by previous calls to [nextAction] and which
+   *   have not yet been invalidated by a call to [recordActionResult]. These contexts will not be
+   *   returned again by this method.
+   */
+  fun nextAction(alreadyProcessedContexts: Set<ContextT>): NextAction.Local<ContextT>?
 
   /**
    * The number of workers supported by this controller.
    *
    * See the class description for an explanation of workers.
    */
+  @Deprecated("All controllers now support an infinite number of workers.")
   val supportedWorkers: Int
 
   /**
@@ -108,6 +129,7 @@ interface NextActionController<ResultT, ContextT : Persistable> {
    * The default foreground priority for all workers unless customised by the [NextActionController]
    * is 1.
    */
+
   fun getForegroundPriority(worker: Int): Int? = 1
 
   /**
