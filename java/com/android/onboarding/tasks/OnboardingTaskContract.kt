@@ -38,8 +38,6 @@ import kotlin.time.toJavaDuration
  */
 @OptIn(InternalOnboardingApi::class)
 abstract class OnboardingTaskContract<I, O> : BaseOnboardingTaskContract<I, O>() {
-  /** A delegate contract providing [OnboardingNode] metadata for this contract. */
-  protected open val metadataDelegate: OnboardingTaskContract<*, *> = this
   /**
    * Extracted [OnboardingNode] metadata for this contract.
    *
@@ -51,7 +49,7 @@ abstract class OnboardingTaskContract<I, O> : BaseOnboardingTaskContract<I, O>()
      * Needs to be split or else we get `java.lang.NullPointerException("Attempt to invoke virtual
      * method 'java.lang.Class java.lang.Object.getClass()' on a null object reference")`
      */
-    val delegate = metadataDelegate
+    val delegate = this
     delegate::class.onboardingNode()
   }
   private val acceptsInterrupts: Array<InterruptReason> by lazy {

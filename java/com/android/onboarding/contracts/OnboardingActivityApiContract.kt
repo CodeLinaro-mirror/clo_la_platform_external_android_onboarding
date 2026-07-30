@@ -67,8 +67,6 @@ abstract class OnboardingActivityApiContract<I, O> :
   LaunchableActivityForResult<I, O>,
   NodeRef,
   ResultHandler<ActivityResult, O> {
-  /** A delegate contract providing [OnboardingNode] metadata for this contract. */
-  protected open val metadataDelegate: OnboardingActivityApiContract<*, *> = this
   /**
    * Extracted [OnboardingNode] metadata for this contract.
    *
@@ -80,8 +78,8 @@ abstract class OnboardingActivityApiContract<I, O> :
      * Needs to be split or else we get `java.lang.NullPointerException("Attempt to invoke virtual
      * method 'java.lang.Class java.lang.Object.getClass()' on a null object reference")`
      */
-    val delegate = metadataDelegate
-    delegate::class.java.getAnnotation(OnboardingNode::class.java)
+    val delegate = this
+    this::class.java.getAnnotation(OnboardingNode::class.java)
       ?: error("${delegate::class.qualifiedName} is missing OnboardingNode annotation")
   }
 
