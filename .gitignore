@@ -1,8 +1,14 @@
 .idea/
+.gradle/
+.vscode/
+.kotlin/
+.buildcache/
+build/
+gradle/wrapper/
+gradlew
+gradlew.bat
 *.iml
 *.ipr
 *.iws
-
-.vscode/
-
 *.log
+local.properties
