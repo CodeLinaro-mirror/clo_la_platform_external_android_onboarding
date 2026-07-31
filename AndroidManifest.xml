@@ -4,11 +4,9 @@
     package="com.android.onboarding"
     android:versionCode="1">
 
-  <!-- LINT.IfChange -->
   <uses-sdk
-      android:minSdkVersion="23"
+      android:minSdkVersion="24"
       android:targetSdkVersion="37" />
-  <!-- LINT.ThenChange(//external/android_onboarding/build_defs/onboarding_test.bzl) -->
 
   <application>
     <meta-data
