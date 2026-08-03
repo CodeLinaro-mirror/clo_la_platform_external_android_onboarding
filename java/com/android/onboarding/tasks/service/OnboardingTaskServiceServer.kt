@@ -370,6 +370,7 @@ class OnboardingTaskServiceServer(
     }
     task.onCreate(
       OnboardingTask.OnboardingTaskContext(
+        applicationContext = applicationContext,
         nodeRef = token,
         taskStateManager = taskStateManager,
         coroutineContext = coroutineScope.coroutineContext,

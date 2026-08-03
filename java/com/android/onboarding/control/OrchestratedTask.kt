@@ -127,11 +127,18 @@ abstract class OrchestratedTask<
 
   /** Returns an [OrchestratedResult] to be used to start the given [contract]. */
   protected fun <II> startActivity(
-    context: Context,
     contract: OnboardingActivityApiContract<II, Unit>,
     input: II,
   ): OrchestratedResult.StartActivity =
     OrchestratedResult.StartActivity(contract.prepare(context, input))
+
+  /** Returns an [OrchestratedResult] to be used to start the given [contract]. */
+  @Deprecated("Use overload without context argument.")
+  protected fun <II> startActivity(
+    context: Context,
+    contract: OnboardingActivityApiContract<II, Unit>,
+    input: II,
+  ): OrchestratedResult.StartActivity = startActivity(contract, input)
 
   /** Returns an [OrchestratedResult] for the given [output]. */
   protected fun result(output: O): OrchestratedResult.Result<O> = OrchestratedResult.Result(output)

@@ -107,6 +107,13 @@ abstract class OnboardingTask<I, O, C : BaseOnboardingTaskContract<I, O>> :
 
   private var taskContext: OnboardingTaskContext? = null
 
+  /**
+   * Application [Context] injected before each invocation of [runTask]. Accessing it outside of the
+   * [runTask] invocation will likely throw an error.
+   */
+  protected val context: Context
+    get() = checkNotNull(taskContext?.applicationContext) { "Context is not initialized!" }
+
   /** Provided [OnboardingTaskManager] the implementations can use to launch other tasks. */
   protected val taskManager: OnboardingTaskManager
     get() =
@@ -677,6 +684,7 @@ abstract class OnboardingTask<I, O, C : BaseOnboardingTaskContract<I, O>> :
    * @property nodeRef A [UniqueNodeRef] assigned to this task.
    */
   class OnboardingTaskContext(
+    val applicationContext: Context,
     val nodeRef: UniqueNodeRef,
     val taskStateManager: OnboardingTaskStateManager,
     val coroutineContext: CoroutineContext,
@@ -691,15 +699,10 @@ abstract class OnboardingTask<I, O, C : BaseOnboardingTaskContract<I, O>> :
  *
  * @see OnboardingTask
  */
+
 @OptIn(InternalOnboardingApi::class)
 abstract class ContextAwareOnboardingTask<I, O, C : OnboardingTaskContract<I, O>> :
   OnboardingTask<I, O, C>() {
-  /**
-   * Application [Context] injected before each invocation of [runTask]. Accessing it outside of the
-   * [runTask] invocation will likely throw an error.
-   */
-  protected val context: Context
-    get() = checkNotNull(contextRef?.get()) { "Context accessed before it was initialised." }
 
   /**
    * [Context] free version of [runTask] which is always guaranteed to be invoked after [context]
@@ -709,8 +712,5 @@ abstract class ContextAwareOnboardingTask<I, O, C : OnboardingTaskContract<I, O>
    */
   protected abstract suspend fun runTask(input: I): O
 
-  public override suspend fun runTask(context: Context, input: I): O {
-    contextRef = WeakReference(context)
-    return runTask(input)
-  }
+  public override suspend fun runTask(context: Context, input: I): O = runTask(input)
 }

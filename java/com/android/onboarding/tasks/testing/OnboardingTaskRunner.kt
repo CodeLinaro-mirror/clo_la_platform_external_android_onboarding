@@ -51,14 +51,14 @@ import kotlinx.coroutines.currentCoroutineContext
 class OnboardingTaskRunner<I, O>(
   private val task: () -> OnboardingTask<I, O, out OnboardingTaskContract<I, O>>,
   private val binder: OnboardingTaskManagerServiceBinder,
+  private val defaultTimeout: Duration = DEFAULT_TIMEOUT,
   context: Context = ApplicationProvider.getApplicationContext(),
-  private val defaultTimeout: Duration = 1.minutes,
 ) {
   constructor(
     task: () -> OnboardingTask<I, O, out OnboardingTaskContract<I, O>>,
     coroutineContext: CoroutineContext,
+    defaultTimeout: Duration = DEFAULT_TIMEOUT,
     context: Context = ApplicationProvider.getApplicationContext(),
-    defaultTimeout: Duration = 1.minutes,
   ) : this(
     task = task,
     binder =
@@ -276,6 +276,8 @@ class OnboardingTaskRunner<I, O>(
   }
 
   companion object {
+    val DEFAULT_TIMEOUT = 1.minutes
+
     /**
      * A shorthand entrypoint into [OnboardingTaskRunner.start] to setup the [OnboardingTaskRunner]
      * with the current coroutineContext and start its execution.
@@ -285,14 +287,24 @@ class OnboardingTaskRunner<I, O>(
      */
     suspend fun <I, O> runOnboardingTask(
       input: I,
+      defaultTimeout: Duration = DEFAULT_TIMEOUT,
+      context: Context = ApplicationProvider.getApplicationContext(),
       task: () -> OnboardingTask<I, O, out OnboardingTaskContract<I, O>>,
     ): OnboardingTaskRunner<I, O>.Output =
-      OnboardingTaskRunner(task, currentCoroutineContext()).start(input)
+      OnboardingTaskRunner(
+          task = task,
+          coroutineContext = currentCoroutineContext(),
+          defaultTimeout = defaultTimeout,
+          context = context,
+        )
+        .start(input)
 
     /** @see runOnboardingTask */
     suspend fun <O> runOnboardingTask(
-      task: () -> OnboardingTask<Unit, O, out OnboardingTaskContract<Unit, O>>
-    ): OnboardingTaskRunner<Unit, O>.Output = runOnboardingTask(Unit, task)
+      defaultTimeout: Duration = DEFAULT_TIMEOUT,
+      context: Context = ApplicationProvider.getApplicationContext(),
+      task: () -> OnboardingTask<Unit, O, out OnboardingTaskContract<Unit, O>>,
+    ): OnboardingTaskRunner<Unit, O>.Output = runOnboardingTask(Unit, defaultTimeout, context, task)
 
     /**
      * A shorthand entrypoint into [OnboardingTaskRunner.startAsync] to setup the
@@ -309,14 +321,25 @@ class OnboardingTaskRunner<I, O>(
      */
     suspend fun <I, O> runAsyncOnboardingTask(
       input: I,
+      defaultTimeout: Duration = DEFAULT_TIMEOUT,
+      context: Context = ApplicationProvider.getApplicationContext(),
       task: () -> OnboardingTask<I, O, out OnboardingTaskContract<I, O>>,
     ): OnboardingTaskRunner<I, O>.Output =
-      OnboardingTaskRunner(task, currentCoroutineContext()).startAsync(input)
+      OnboardingTaskRunner(
+          task = task,
+          coroutineContext = currentCoroutineContext(),
+          defaultTimeout = defaultTimeout,
+          context = context,
+        )
+        .startAsync(input)
 
     /** @see runAsyncOnboardingTask */
     suspend fun <O> runAsyncOnboardingTask(
-      task: () -> OnboardingTask<Unit, O, out OnboardingTaskContract<Unit, O>>
-    ): OnboardingTaskRunner<Unit, O>.Output = runAsyncOnboardingTask(Unit, task)
+      defaultTimeout: Duration = DEFAULT_TIMEOUT,
+      context: Context = ApplicationProvider.getApplicationContext(),
+      task: () -> OnboardingTask<Unit, O, out OnboardingTaskContract<Unit, O>>,
+    ): OnboardingTaskRunner<Unit, O>.Output =
+      runAsyncOnboardingTask(Unit, defaultTimeout, context, task)
 
     /**
      * A shorthand entrypoint into [OnboardingTaskRunner.startSynchronous] to setup the
@@ -327,18 +350,30 @@ class OnboardingTaskRunner<I, O>(
      */
     fun <I, O, T> runSynchronousOnboardingTask(
       input: I,
+      defaultTimeout: Duration = DEFAULT_TIMEOUT,
+      context: Context = ApplicationProvider.getApplicationContext(),
       task: () -> T,
     ): OnboardingTaskRunner<I, O>.Output
       where
         T : OnboardingTaskWithSynchronousExecution<I, O, out OnboardingTaskContract<I, O>>,
         T : OnboardingTask<I, O, out OnboardingTaskContract<I, O>> =
-      OnboardingTaskRunner(task, EmptyCoroutineContext).startSynchronous(input)
+      OnboardingTaskRunner(
+          task = task,
+          coroutineContext = EmptyCoroutineContext,
+          context = context,
+          defaultTimeout = defaultTimeout,
+        )
+        .startSynchronous(input)
 
     /** @see runSynchronousOnboardingTask */
-    fun <O, T> runSynchronousOnboardingTask(task: () -> T): OnboardingTaskRunner<Unit, O>.Output
+    fun <O, T> runSynchronousOnboardingTask(
+      defaultTimeout: Duration = DEFAULT_TIMEOUT,
+      context: Context = ApplicationProvider.getApplicationContext(),
+      task: () -> T,
+    ): OnboardingTaskRunner<Unit, O>.Output
       where
         T : OnboardingTaskWithSynchronousExecution<Unit, O, out OnboardingTaskContract<Unit, O>>,
         T : OnboardingTask<Unit, O, out OnboardingTaskContract<Unit, O>> =
-      runSynchronousOnboardingTask(Unit, task)
+      runSynchronousOnboardingTask(Unit, defaultTimeout, context, task)
   }
 }
