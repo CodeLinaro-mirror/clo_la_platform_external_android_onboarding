@@ -58,17 +58,17 @@ import kotlinx.coroutines.currentCoroutineContext
  * @see runOrchestratedTask
  */
 @OptIn(InternalOnboardingApi::class)
-class OrchestratedTaskRunner<I : Persistable, O : Persistable>(
-  private val task: () -> OrchestratedTask<I, O, *>,
+class OrchestratedTaskRunner<I : Persistable, O : Persistable, T : OrchestratedTask<I, O, *>>(
+  private val task: () -> T,
   private val binder: OnboardingTaskManagerServiceBinder,
+  private val defaultTimeout: Duration = DEFAULT_TIMEOUT,
   context: Context = ApplicationProvider.getApplicationContext(),
-  private val defaultTimeout: Duration = 1.minutes,
 ) {
   constructor(
-    task: () -> OrchestratedTask<I, O, *>,
+    task: () -> T,
     coroutineContext: CoroutineContext,
-    context: Context = ApplicationProvider.getApplicationContext(),
     defaultTimeout: Duration = 1.minutes,
+    context: Context = ApplicationProvider.getApplicationContext(),
   ) : this(
     task = task,
     binder =
@@ -96,7 +96,10 @@ class OrchestratedTaskRunner<I : Persistable, O : Persistable>(
   suspend fun start(input: I, timeout: Duration = defaultTimeout): Continuation {
     val taskInstance = task()
     contract = taskInstance.contract
-    return Continuation(runTask(taskInstance, contract.inputEncoder.encode(input), timeout))
+    return Continuation(
+      taskInstance,
+      runTask(taskInstance, contract.inputEncoder.encode(input), timeout),
+    )
   }
 
   private suspend fun runTask(
@@ -116,10 +119,13 @@ class OrchestratedTaskRunner<I : Persistable, O : Persistable>(
    * Represents the current state of the suspended orchestrated task, allowing for assertions on the
    * outcome and resumption of the orchestration.
    *
+   * @property instance The instance of [T] which produced this continuation.
    * @property state The underlying [OnboardingTaskState] of the orchestrated task.
    */
-  inner class Continuation(private val state: OnboardingTaskState<OrchestratedResult<O>>) :
-    NodeRef by state {
+  inner class Continuation(
+    private val instance: T,
+    private val state: OnboardingTaskState<OrchestratedResult<O>>,
+  ) : NodeRef by state {
     /** The contract of the source task that was executed to spawn this continuation. */
     val sourceContract = this@OrchestratedTaskRunner.contract
 
@@ -132,9 +138,17 @@ class OrchestratedTaskRunner<I : Persistable, O : Persistable>(
      */
     @CanIgnoreReturnValue
     fun expectResult(): ResultContinuation {
-      val state = assertIs<OnboardingTaskState.Success<OrchestratedResult.Result<O>>>(state)
-      val orchestratedResult = assertIs<OrchestratedResult.Result<O>>(state.result)
-      return ResultContinuation(state, orchestratedResult)
+      val state =
+        assertIs<OnboardingTaskState.Success<OrchestratedResult.Result<O>>>(
+          state,
+          "State $state is OnboardingTaskState.Success.",
+        )
+      val orchestratedResult =
+        assertIs<OrchestratedResult.Result<O>>(
+          state.result,
+          "Result ${state.result} is OrchestratedResult.Result",
+        )
+      return ResultContinuation(instance, state, orchestratedResult)
     }
 
     /**
@@ -146,9 +160,17 @@ class OrchestratedTaskRunner<I : Persistable, O : Persistable>(
      */
     @CanIgnoreReturnValue
     fun expectFailure(): FailureContinuation {
-      val state = assertIs<OnboardingTaskState.Failure<OrchestratedResult.Result<O>>>(state)
-      val orchestratedResult = assertIs<OrchestratedResult.Result<O>?>(state.result)
-      return FailureContinuation(state, orchestratedResult)
+      val state =
+        assertIs<OnboardingTaskState.Failure<OrchestratedResult.Result<O>>>(
+          state,
+          "State $state is OnboardingTaskState.Failure.",
+        )
+      val orchestratedResult =
+        assertIs<OrchestratedResult.Result<O>?>(
+          state.result,
+          "Result ${state.result} is OrchestratedResult.Result",
+        )
+      return FailureContinuation(instance, state, orchestratedResult)
     }
 
     /**
@@ -169,7 +191,7 @@ class OrchestratedTaskRunner<I : Persistable, O : Persistable>(
       val state = assertIs<OnboardingTaskState.Success<OrchestratedResult.StartActivity>>(state)
       val orchestratedResult = assertIs<OrchestratedResult.StartActivity>(state.result)
       assertThat(orchestratedResult.activity).refersTo(contract)
-      return StartActivityContinuation(state, orchestratedResult, contract)
+      return StartActivityContinuation(instance, state, orchestratedResult, contract)
     }
 
     /**
@@ -188,7 +210,7 @@ class OrchestratedTaskRunner<I : Persistable, O : Persistable>(
         assertIs<OnboardingTaskState.Success<OrchestratedResult.StartActivityForResult>>(state)
       val orchestratedResult = assertIs<OrchestratedResult.StartActivityForResult>(state.result)
       assertThat(orchestratedResult.activity.target).refersTo(contract)
-      return PendingActivityContinuation(state, orchestratedResult, contract)
+      return PendingActivityContinuation(instance, state, orchestratedResult, contract)
     }
 
     /**
@@ -206,7 +228,7 @@ class OrchestratedTaskRunner<I : Persistable, O : Persistable>(
         assertIs<OnboardingTaskState.Success<OrchestratedResult.StartTaskForResult>>(state)
       val orchestratedResult = assertIs<OrchestratedResult.StartTaskForResult>(state.result)
       assertThat(orchestratedResult.task.target).refersTo(contract)
-      return PendingTaskContinuation(state, orchestratedResult, contract)
+      return PendingTaskContinuation(instance, state, orchestratedResult, contract)
     }
   }
 
@@ -215,11 +237,13 @@ class OrchestratedTaskRunner<I : Persistable, O : Persistable>(
    *
    * This is a terminal state.
    *
+   * @property instance The instance of [T] which produced this continuation.
    * @property state The underlying [OnboardingTaskState.Success] of the orchestrated task.
    * @property orchestratedResult The [OrchestratedResult.Result] containing the output.
    */
   inner class ResultContinuation
   internal constructor(
+    val instance: T,
     val state: OnboardingTaskState.Success<OrchestratedResult.Result<O>>,
     val orchestratedResult: OrchestratedResult.Result<O>,
   ) : NodeRef by state {
@@ -235,11 +259,13 @@ class OrchestratedTaskRunner<I : Persistable, O : Persistable>(
    *
    * This is a terminal state.
    *
+   * @property instance The instance of [T] which produced this continuation.
    * @property state The underlying [OnboardingTaskState.Failure] of the orchestrated task.
    * @property orchestratedResult The [OrchestratedResult.Result] containing the output, if any.
    */
   inner class FailureContinuation
   internal constructor(
+    val instance: T,
     val state: OnboardingTaskState.Failure<OrchestratedResult.Result<O>>,
     val orchestratedResult: OrchestratedResult.Result<O>?,
   ) : NodeRef by state {
@@ -259,6 +285,7 @@ class OrchestratedTaskRunner<I : Persistable, O : Persistable>(
    *
    * This is a terminal state.
    *
+   * @property instance The instance of [T] which produced this continuation.
    * @property state The underlying [OnboardingTaskState.Success] of the orchestrated task.
    * @property orchestratedResult The [OrchestratedResult.StartActivity] containing the activity
    *   details.
@@ -266,6 +293,7 @@ class OrchestratedTaskRunner<I : Persistable, O : Persistable>(
    */
   inner class StartActivityContinuation<I>
   internal constructor(
+    val instance: T,
     val state: OnboardingTaskState.Success<OrchestratedResult.StartActivity>,
     val orchestratedResult: OrchestratedResult.StartActivity,
     val contract: OnboardingActivityApiContract<I, *>,
@@ -285,6 +313,7 @@ class OrchestratedTaskRunner<I : Persistable, O : Persistable>(
    *
    * This is an intermediate state.
    *
+   * @property instance The instance of [T] which produced this continuation.
    * @property state The underlying [OnboardingTaskState.Completed] of the orchestrated task.
    * @property orchestratedResult The [OrchestratedResult.StartActivityForResult] containing the
    *   activity details.
@@ -292,6 +321,7 @@ class OrchestratedTaskRunner<I : Persistable, O : Persistable>(
    */
   inner class PendingActivityContinuation<LI, LO>
   internal constructor(
+    val instance: T,
     val state: OnboardingTaskState.Completed<OrchestratedResult.StartActivityForResult>,
     val orchestratedResult: OrchestratedResult.StartActivityForResult,
     val contract: OnboardingActivityApiContract<LI, LO>,
@@ -318,7 +348,8 @@ class OrchestratedTaskRunner<I : Persistable, O : Persistable>(
           result = contract.resultEncoder.encode(result),
           failure = false,
         )
-      return Continuation(runTask(task(), next.toPersistableBundle(), timeout))
+      val nextInstance = this@OrchestratedTaskRunner.task()
+      return Continuation(nextInstance, runTask(nextInstance, next.toPersistableBundle(), timeout))
     }
 
     /**
@@ -340,7 +371,8 @@ class OrchestratedTaskRunner<I : Persistable, O : Persistable>(
           result = contract.resultEncoder.encode(result),
           failure = true,
         )
-      return Continuation(runTask(task(), next.toPersistableBundle(), timeout))
+      val nextInstance = this@OrchestratedTaskRunner.task()
+      return Continuation(nextInstance, runTask(nextInstance, next.toPersistableBundle(), timeout))
     }
   }
 
@@ -349,6 +381,7 @@ class OrchestratedTaskRunner<I : Persistable, O : Persistable>(
    *
    * This is an intermediate state.
    *
+   * @property instance The instance of [T] which produced this continuation.
    * @property state The underlying [OnboardingTaskState.Completed] of the orchestrated task.
    * @property orchestratedResult The [OrchestratedResult.StartTaskForResult] containing the task
    *   details.
@@ -356,6 +389,7 @@ class OrchestratedTaskRunner<I : Persistable, O : Persistable>(
    */
   inner class PendingTaskContinuation<LI, LO>
   internal constructor(
+    val instance: T,
     val state: OnboardingTaskState.Completed<OrchestratedResult.StartTaskForResult>,
     val orchestratedResult: OrchestratedResult.StartTaskForResult,
     val contract: OnboardingTaskContract<LI, LO>,
@@ -382,7 +416,8 @@ class OrchestratedTaskRunner<I : Persistable, O : Persistable>(
           result = contract.resultEncoder.encode(result),
           failure = false,
         )
-      return Continuation(runTask(task(), next.toPersistableBundle(), timeout))
+      val nextInstance = this@OrchestratedTaskRunner.task()
+      return Continuation(nextInstance, runTask(nextInstance, next.toPersistableBundle(), timeout))
     }
 
     /**
@@ -404,11 +439,15 @@ class OrchestratedTaskRunner<I : Persistable, O : Persistable>(
           result = contract.resultEncoder.encode(result),
           failure = true,
         )
-      return Continuation(runTask(task(), next.toPersistableBundle(), timeout))
+      val nextInstance = this@OrchestratedTaskRunner.task()
+      return Continuation(nextInstance, runTask(nextInstance, next.toPersistableBundle(), timeout))
     }
   }
 
   companion object {
+    /** Default timeout used by the runner when none is specified. */
+    val DEFAULT_TIMEOUT = 1.minutes
+
     /**
      * A shorthand entrypoint into [OrchestratedTaskRunner.start] to setup the
      * [OrchestratedTaskRunner] with the current coroutineContext and start its execution.
@@ -416,31 +455,35 @@ class OrchestratedTaskRunner<I : Persistable, O : Persistable>(
      * @param input [I] The input to the task.
      * @param task The task initializer to provide task instances between suspensions.
      */
-    suspend fun <I : Persistable, O : Persistable> runOrchestratedTask(
+    suspend fun <
+      I : Persistable,
+      O : Persistable,
+      T : OrchestratedTask<I, O, *>,
+    > runOrchestratedTask(
       input: I,
-      defaultTimeout: Duration,
-      task: () -> OrchestratedTask<I, O, *>,
-    ): OrchestratedTaskRunner<I, O>.Continuation =
-      OrchestratedTaskRunner(task, currentCoroutineContext(), defaultTimeout = defaultTimeout)
+      defaultTimeout: Duration = DEFAULT_TIMEOUT,
+      context: Context = ApplicationProvider.getApplicationContext(),
+      task: () -> T,
+    ): OrchestratedTaskRunner<I, O, T>.Continuation =
+      OrchestratedTaskRunner(
+          task = task,
+          coroutineContext = currentCoroutineContext(),
+          context = context,
+          defaultTimeout = defaultTimeout,
+        )
         .start(input)
 
     /** @see runOrchestratedTask */
-    suspend fun <I : Persistable, O : Persistable> runOrchestratedTask(
-      input: I,
-      task: () -> OrchestratedTask<I, O, *>,
-    ): OrchestratedTaskRunner<I, O>.Continuation = runOrchestratedTask(input, 1.minutes, task)
-
-    /** @see runOrchestratedTask */
-    suspend fun <O : Persistable> runOrchestratedTask(
-      defaultTimeout: Duration,
-      task: () -> OrchestratedTask<PersistableUnit, O, *>,
-    ): OrchestratedTaskRunner<PersistableUnit, O>.Continuation =
-      runOrchestratedTask(PersistableUnit, defaultTimeout, task)
-
-    /** @see runOrchestratedTask */
-    suspend fun <O : Persistable> runOrchestratedTask(
-      task: () -> OrchestratedTask<PersistableUnit, O, *>
-    ): OrchestratedTaskRunner<PersistableUnit, O>.Continuation =
-      runOrchestratedTask(1.minutes, task)
+    suspend fun <O : Persistable, T : OrchestratedTask<PersistableUnit, O, *>> runOrchestratedTask(
+      defaultTimeout: Duration = DEFAULT_TIMEOUT,
+      context: Context = ApplicationProvider.getApplicationContext(),
+      task: () -> T,
+    ): OrchestratedTaskRunner<PersistableUnit, O, T>.Continuation =
+      runOrchestratedTask(
+        PersistableUnit,
+        defaultTimeout = defaultTimeout,
+        context = context,
+        task = task,
+      )
   }
 }

@@ -896,6 +896,7 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
           .getOrDefault(UniqueNodeRef(node = task, nodeId = generateNodeId()))
     task.onCreate(
       OnboardingTask.OnboardingTaskContext(
+        applicationContext = applicationContext,
         nodeRef = ref,
         taskStateManager = taskStateManager,
         coroutineContext = coroutineScope.coroutineContext,

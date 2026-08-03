@@ -59,10 +59,10 @@ class OrchestratedTaskTester(
   private val applicationContext = context.applicationContext
 
   /** Prepare a given [task] for fluent API orchestration with [OrchestratedTaskRunner]. */
-  fun <I : Persistable, O : Persistable> prepare(
-    task: () -> OrchestratedTask<I, O, *>
-  ): OrchestratedTaskRunner<I, O> {
-    return OrchestratedTaskRunner(task, binder, applicationContext)
+  fun <I : Persistable, O : Persistable, T : OrchestratedTask<I, O, *>> prepare(
+    task: () -> T
+  ): OrchestratedTaskRunner<I, O, T> {
+    return OrchestratedTaskRunner(task = task, binder = binder, context = applicationContext)
   }
 
   private suspend fun <I : Persistable, O : Persistable> runTaskRaw(
