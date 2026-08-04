@@ -112,7 +112,10 @@ abstract class OnboardingTask<I, O, C : BaseOnboardingTaskContract<I, O>> :
    * [runTask] invocation will likely throw an error.
    */
   protected val context: Context
-    get() = checkNotNull(taskContext?.applicationContext) { "Context is not initialized!" }
+    get() =
+      checkNotNull(taskContext?.applicationContext ?: contextRef?.get()) {
+        "Context is not initialized!"
+      }
 
   /** Provided [OnboardingTaskManager] the implementations can use to launch other tasks. */
   protected val taskManager: OnboardingTaskManager
