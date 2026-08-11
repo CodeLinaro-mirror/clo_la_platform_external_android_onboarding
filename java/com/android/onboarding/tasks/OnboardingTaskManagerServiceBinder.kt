@@ -45,12 +45,6 @@ import kotlinx.coroutines.CoroutineScope
  * @property server [OnboardingTaskServiceServer] instance handling all calls since [version] 1.
  * @see OnboardingTaskServiceServer
  */
-/*
- * This class is essentially deprecated and only serves to expose [OnboardingTaskServiceServer].
- * Only legacy behaviour bugfixes should go to this class,
- * all new features should be implemented in [OnboardingTaskServiceServer].
- */
-// Once it's not experimental we will use @SubclassOptInRequired(InternalOnboardingApi::class)
 @OptIn(InternalOnboardingApi::class)
 open class OnboardingTaskManagerServiceBinder(
   component: ComponentRef,

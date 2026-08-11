@@ -163,6 +163,7 @@ android_library {
         "androidx.lifecycle_lifecycle-common",
         "androidx.lifecycle_lifecycle-runtime",
         "error_prone_annotations",
+        "jsr330",
         "kotlinx-coroutines-core",
     ],
     test_only: false,

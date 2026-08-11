@@ -8,6 +8,7 @@ import com.android.onboarding.metadata.SensitiveString
 import com.android.onboarding.nodes.UniqueNodeRef
 import com.android.onboarding.tasks.OnboardingTask
 import com.android.onboarding.tasks.OnboardingTaskContract
+import com.android.onboarding.tasks.OnboardingTaskInitialiser
 import com.android.onboarding.tasks.OnboardingTaskManagerServiceBinder
 import com.android.onboarding.tasks.OnboardingTaskState
 import com.android.onboarding.tasks.OnboardingTaskWithSynchronousExecution
@@ -89,7 +90,7 @@ class OnboardingTaskRunner<I, O>(
     binder.initialiseTask(task)
     val result =
       try {
-        task.execute(applicationContext, contract.inputEncoder.encode(input), timeout = timeout)
+        task.execute(contract.inputEncoder.encode(input), timeout = timeout)
       } finally {
         task.onDestroy()
       }
@@ -117,7 +118,7 @@ class OnboardingTaskRunner<I, O>(
     binder.initialiseTask(task, forceAsync = true)
     val result =
       try {
-        task.execute(applicationContext, contract.inputEncoder.encode(input), timeout = timeout)
+        task.execute(contract.inputEncoder.encode(input), timeout = timeout)
       } finally {
         task.onDestroy()
       }
@@ -146,7 +147,7 @@ class OnboardingTaskRunner<I, O>(
     )
     val result =
       try {
-        syncTask.runTaskSynchronous(applicationContext, contract.inputEncoder.encode(input))
+        syncTask.runTaskSynchronous(contract.inputEncoder.encode(input))
       } finally {
         task.onDestroy()
       }
@@ -277,6 +278,41 @@ class OnboardingTaskRunner<I, O>(
 
   companion object {
     val DEFAULT_TIMEOUT = 1.minutes
+
+    /**
+     * Builds an [OnboardingTaskInitialiser] returning fresh initialised instance of [T] each call.
+     */
+    fun <T : OnboardingTask<*, *, *>> onboardingTaskInitialiser(
+      binder: OnboardingTaskManagerServiceBinder,
+      task: () -> T,
+    ): OnboardingTaskInitialiser<T> = OnboardingTaskInitialiser {
+      task().also(binder::initialiseTask)
+    }
+
+    /**
+     * Builds an [OnboardingTaskInitialiser] returning fresh initialised instance of [T] each call.
+     */
+    fun <T : OnboardingTask<*, *, *>> onboardingTaskInitialiser(
+      coroutineContext: CoroutineContext,
+      context: Context = ApplicationProvider.getApplicationContext(),
+      task: () -> T,
+    ): OnboardingTaskInitialiser<T> {
+      val binder =
+        FakeOnboardingTaskManagerServiceBinder(
+          context = context,
+          coroutineScope = CoroutineScope(coroutineContext + SupervisorJob()),
+        )
+      return onboardingTaskInitialiser(binder, task)
+    }
+
+    /**
+     * Builds an [OnboardingTaskInitialiser] returning fresh initialised instance of [T] each call.
+     */
+    suspend fun <T : OnboardingTask<*, *, *>> onboardingTaskInitialiser(
+      context: Context = ApplicationProvider.getApplicationContext(),
+      task: () -> T,
+    ): OnboardingTaskInitialiser<T> =
+      onboardingTaskInitialiser(currentCoroutineContext(), context, task)
 
     /**
      * A shorthand entrypoint into [OnboardingTaskRunner.start] to setup the [OnboardingTaskRunner]

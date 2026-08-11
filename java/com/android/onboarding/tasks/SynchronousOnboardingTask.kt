@@ -1,10 +1,8 @@
 package com.android.onboarding.tasks
 
-import android.content.Context
 import android.os.PersistableBundle
 import com.android.onboarding.contracts.annotations.InternalOnboardingApi
 import com.android.onboarding.metadata.SensitiveString
-import java.lang.ref.WeakReference
 
 /**
  * An interface for [OnboardingTask] which contains logic that is explicitly fast enough to run in a
@@ -24,11 +22,10 @@ sealed interface OnboardingTaskWithSynchronousExecution<I, O, C : OnboardingTask
   /**
    * Executes the onboarding task asynchronously.
    *
-   * @param context the application context for the execution.
    * @param input The input arguments for the task.
    * @return The result of the onboarding task.
    */
-  suspend fun runTask(context: Context, input: I): O
+  suspend fun runTask(input: I): O
 
   /**
    * Executes the onboarding task synchronously.
@@ -38,7 +35,7 @@ sealed interface OnboardingTaskWithSynchronousExecution<I, O, C : OnboardingTask
    * Null will be returned if a result cannot be calculated synchronously and no state will be
    * changed.
    */
-  fun runTaskSynchronous(context: Context, input: I): O?
+  fun runTaskSynchronous(input: I): O?
 
   /**
    * Run the task, converting the input from the provided [PersistableBundle].
@@ -46,11 +43,10 @@ sealed interface OnboardingTaskWithSynchronousExecution<I, O, C : OnboardingTask
    * See [runTaskSynchronous] for details.
    */
   @InternalOnboardingApi
-  fun runTaskSynchronous(context: Context, input: PersistableBundle): OnboardingTaskState<O>? {
+  fun runTaskSynchronous(input: PersistableBundle): OnboardingTaskState<O>? {
     try {
-      task.contextRef = WeakReference(context)
       task.isRunning = true
-      val result = runTaskSynchronous(context, task.contract.inputDecoder.encode(input))
+      val result = runTaskSynchronous(task.contract.inputDecoder.encode(input))
       if (result == null) {
         return result
       }
@@ -73,14 +69,14 @@ sealed interface OnboardingTaskWithSynchronousExecution<I, O, C : OnboardingTask
  */
 interface SynchronousOnboardingTask<I, O, C> : OnboardingTaskWithSynchronousExecution<I, O, C>
   where C : OnboardingTaskContract<I, O> {
-  override suspend fun runTask(context: Context, input: I): O = runTaskSynchronous(context, input)
+  override suspend fun runTask(input: I): O = runTaskSynchronous(input)
 
   /**
    * Implements the logic of the task in a synchronous way.
    *
    * This should run fast enough that it is acceptable to run it on the UI thread.
    */
-  abstract override fun runTaskSynchronous(context: Context, input: I): O
+  abstract override fun runTaskSynchronous(input: I): O
 }
 
 /**
@@ -94,8 +90,7 @@ interface SynchronousOnboardingTask<I, O, C> : OnboardingTaskWithSynchronousExec
  */
 interface SometimesSynchronousOnboardingTask<I, O, C> :
   OnboardingTaskWithSynchronousExecution<I, O, C> where C : OnboardingTaskContract<I, O> {
-  override suspend fun runTask(context: Context, input: I): O =
-    runTaskSynchronous(context, input) ?: runTaskAsync(context, input)
+  override suspend fun runTask(input: I): O = runTaskSynchronous(input) ?: runTaskAsync(input)
 
   /**
    * Implements the logic of the task in a synchronous way.
@@ -107,8 +102,8 @@ interface SometimesSynchronousOnboardingTask<I, O, C> :
    * that state has not been changed. If this returns a non-null value then state modifications are
    * permitted but should be documented in the task contract.
    */
-  abstract override fun runTaskSynchronous(context: Context, input: I): O?
+  abstract override fun runTaskSynchronous(input: I): O?
 
   /** Implements the logic of the task for situations where it cannot be executed synchronously. */
-  suspend fun runTaskAsync(context: Context, input: I): O
+  suspend fun runTaskAsync(input: I): O
 }

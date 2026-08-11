@@ -15,14 +15,13 @@ import com.android.onboarding.nodes.ComponentRef
 import com.android.onboarding.nodes.NodeRef
 import com.android.onboarding.nodes.UniqueNodeRef
 import com.android.onboarding.pending.PendingContract
-import com.android.onboarding.tasks.ContextAwareOnboardingTask
+import com.android.onboarding.tasks.OnboardingTask
 import com.android.onboarding.tasks.OnboardingTaskContract
 import com.android.onboarding.tasks.OnboardingTaskState
 import com.android.onboarding.utils.logging.OnboardingLog as Log
 import com.android.onboarding.utils.persistable.Persistable
 import com.android.onboarding.utils.persistable.PersistableDeserializer
 import com.android.onboarding.utils.persistable.PersistableUnit
-import java.lang.ref.WeakReference
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -35,25 +34,21 @@ abstract class OrchestratedTask<
   I : Persistable,
   O : Persistable,
   C : OrchestratedTaskContract<I, O>,
-> : ContextAwareOnboardingTask<I, OrchestratedResult<O>, C>() {
+> : OnboardingTask<I, OrchestratedResult<O>, C>() {
   private inline val tag
     get() = "OrchestratedTask(${identity()})"
 
   @SuppressLint("VisibleForTests")
   @VisibleForTesting(otherwise = VisibleForTesting.PROTECTED)
   public override suspend fun executeTask(
-    context: Context,
     input: PersistableBundle,
     timeout: java.time.Duration?,
   ): OnboardingTaskState<OrchestratedResult<O>> {
-    // Needed in case we execute a callback on a non-initialised task instance if that callback
-    // needs to use the context (e.g. if it uses a launcher)
-    contextRef = WeakReference(context)
     return when (val orchestratedInput = ChainedInput.fromPersistableBundle(input)) {
       is ChainedInput.RegularInput -> {
         val realInput = orchestratedInput.toPersistableBundle()
         Log.d(tag, "executeTask#RegularInput: $realInput")
-        super.executeTask(context, realInput, timeout)
+        super.executeTask(realInput, timeout)
       }
       is ChainedInput.ActivityCallbackInput -> {
         Log.d(

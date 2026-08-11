@@ -1,6 +1,5 @@
 package com.android.onboarding.tasks.testing
 
-import android.content.Context
 import android.os.PersistableBundle
 import com.android.onboarding.common.TEST_APP
 import com.android.onboarding.contracts.annotations.OnboardingNode
@@ -44,7 +43,7 @@ class FakeOnboardingTask(
       PersistableBundle().apply { putString("result", taskResult) }
   }
 
-  override suspend fun runTask(context: Context, input: String): String {
+  override suspend fun runTask(input: String): String {
     return "A"
   }
 

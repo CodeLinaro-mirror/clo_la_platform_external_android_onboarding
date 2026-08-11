@@ -1,6 +1,5 @@
 package com.android.onboarding.testing.data
 
-import android.content.Context
 import com.android.onboarding.contracts.annotations.BackgroundOnboardingNode
 import com.android.onboarding.contracts.annotations.OnboardingNode
 import com.android.onboarding.tasks.precalculation.PrecalculationTask
@@ -32,7 +31,7 @@ class IntPrecalculationTask :
   >() {
   override val contract = IntPrecalculationContract
 
-  override suspend fun runTask(context: Context) = PD.INT
+  override suspend fun runTask() = PD.INT
 }
 
 /** A [PrecalculationTaskContract] which returns [Data.Persistable.STRING]. */
@@ -56,5 +55,5 @@ class StringPrecalculationTask :
   >() {
   override val contract = StringPrecalculationContract
 
-  override suspend fun runTask(context: Context) = PD.STRING
+  override suspend fun runTask() = PD.STRING
 }

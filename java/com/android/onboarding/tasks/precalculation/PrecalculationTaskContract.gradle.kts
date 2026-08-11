@@ -61,7 +61,7 @@ android {
   lint { abortOnError = false }
   buildFeatures {}
   defaultConfig {
-    minSdk = 23
+    minSdk = 24
     consumerProguardFiles()
   }
   sourceSets.named<com.android.build.api.dsl.AndroidSourceSet>("main") {

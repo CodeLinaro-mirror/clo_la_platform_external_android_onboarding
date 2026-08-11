@@ -6,7 +6,7 @@ import com.android.onboarding.compatibility.compatPutBoolean
 import com.android.onboarding.contracts.annotations.BackgroundOnboardingNode
 import com.android.onboarding.contracts.annotations.OnboardingNode
 import com.android.onboarding.metadata.SensitiveString
-import com.android.onboarding.tasks.ContextAwareOnboardingTask
+import com.android.onboarding.tasks.OnboardingTask
 import com.android.onboarding.tasks.OnboardingTaskContract
 import com.android.onboarding.tasks.utils.TaskResult
 import com.android.onboarding.utils.persistable.PersistableBundle
@@ -51,7 +51,7 @@ object TaskResultTaskContract : OnboardingTaskContract<String, TaskResult<String
 
 class TaskResultTask(
   private val execute: suspend (String) -> TaskResult<String> = TaskResult<String>::Success
-) : ContextAwareOnboardingTask<String, TaskResult<String>, TaskResultTaskContract>() {
+) : OnboardingTask<String, TaskResult<String>, TaskResultTaskContract>() {
   override val contract = TaskResultTaskContract
 
   override suspend fun runTask(input: String): TaskResult<String> = execute(input)

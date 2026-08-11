@@ -14,6 +14,7 @@ import com.android.onboarding.nodes.OnboardingEvent
 import com.android.onboarding.nodes.OnboardingGraphLog
 import com.android.onboarding.nodes.UNKNOWN_NODE_ID
 import com.android.onboarding.nodes.UniqueNodeRef
+import com.android.onboarding.nodes.generateNodeId
 import com.android.onboarding.process.KeepAliveManager
 import com.android.onboarding.tasks.ERROR_METADATA_CANNOT_BE_FOUND
 import com.android.onboarding.tasks.ERROR_TASK_CANNOT_BE_FOUND
@@ -21,6 +22,7 @@ import com.android.onboarding.tasks.ERROR_TASK_CANNOT_BE_INTERRUPTED
 import com.android.onboarding.tasks.ErasedOnboardingTaskToken
 import com.android.onboarding.tasks.OnboardingTask
 import com.android.onboarding.tasks.OnboardingTaskContract
+import com.android.onboarding.tasks.OnboardingTaskInitialiser
 import com.android.onboarding.tasks.OnboardingTaskManager
 import com.android.onboarding.tasks.OnboardingTaskState
 import com.android.onboarding.tasks.OnboardingTaskStateManager
@@ -110,6 +112,20 @@ class OnboardingTaskServiceServer(
         owner = this@OnboardingTaskServiceServer,
       )
     ConcurrentHashMap(tasks.associateBy { it.get().contract.asNodeRef() } + providers)
+  }
+
+  /** Get an [OnboardingTaskInitialiser] for [nodeRef][T]. */
+  operator fun <T : OnboardingTask<*, *, *>> get(nodeRef: NodeRef): OnboardingTaskInitialiser<T> {
+    val task =
+      checkNotNull(taskRegistry[nodeRef.asNodeRef()]) {
+        "Server has no task registered for ${nodeRef.identity()}."
+      }
+    return OnboardingTaskInitialiser {
+      @Suppress("UNCHECKED_CAST") val instance = task.get() as T
+      val unr = nodeRef as? UniqueNodeRef ?: UniqueNodeRef(nodeRef, generateNodeId())
+      initialiseTask(instance, unr)
+      instance
+    }
   }
 
   override suspend fun startTask(token: OnboardingTaskToken<*>, input: PersistableBundle) =
@@ -368,18 +384,38 @@ class OnboardingTaskServiceServer(
       // The latter is worse because the error logs are more confusing.
       error("Attempted to reuse the same task instance.")
     }
+    initialiseTask(task, token)
+    return task
+  }
+
+  /**
+   * Initialises the [task] with this server context.
+   *
+   * @param task The [OnboardingTask] to initialise.
+   * @param nodeRef The [UniqueNodeRef] to assign to the task. If not provided, will be extracted
+   *   from the task or default to [generateNodeId].
+   */
+  fun initialiseTask(
+    task: OnboardingTask<*, *, *>,
+    nodeRef: UniqueNodeRef? = null,
+    forceAsync: Boolean = false,
+  ) {
+    val ref =
+      nodeRef
+        ?: runCatching(task::asUniqueNodeRef)
+          .getOrDefault(UniqueNodeRef(node = task, nodeId = generateNodeId()))
     task.onCreate(
       OnboardingTask.OnboardingTaskContext(
         applicationContext = applicationContext,
-        nodeRef = token,
+        nodeRef = ref,
         taskStateManager = taskStateManager,
         coroutineContext = coroutineScope.coroutineContext,
         onboardingChanges = onboardingChanges,
         onboardingTaskManager = otm,
+        forceAsync = forceAsync,
       )
     )
-    Log.d(TAG, "Task initialised for node ${token.identity()}.")
-    return task
+    Log.d(TAG, "Task initialised for node ${ref.identity()}.")
   }
 
   /**
@@ -400,7 +436,7 @@ class OnboardingTaskServiceServer(
     try {
       // Execute the task and await its completion.
       Log.v(TAG, "Starting task execution for node ${token.identity()}")
-      val taskState = task.execute(context = applicationContext, input = input)
+      val taskState = task.execute(input = input)
       Log.d(TAG, "Successfully executed task for node ${token.identity()}: state=$taskState")
 
       // Update the tasksStates map with the actual task result after completion.
@@ -519,7 +555,7 @@ class OnboardingTaskServiceServer(
 
     taskStateManager.initMetadataChannel(token)
     taskStateManager.cacheTaskInstance(token, task)
-    val state = task.runTaskSynchronous(context = applicationContext, input = bundle)
+    val state = task.runTaskSynchronous(input = bundle)
     if (state == null) {
       Log.d(TAG, "Synchronous task $task is not run synchronously")
       return false

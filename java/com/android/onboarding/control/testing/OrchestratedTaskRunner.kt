@@ -109,7 +109,7 @@ class OrchestratedTaskRunner<I : Persistable, O : Persistable, T : OrchestratedT
   ): OnboardingTaskState<OrchestratedResult<O>> {
     binder.initialiseTask(instance)
     return try {
-      instance.execute(applicationContext, input, timeout = timeout)
+      instance.execute(input, timeout = timeout)
     } finally {
       instance.onDestroy()
     }

@@ -29,10 +29,10 @@ import com.android.onboarding.utils.persistable.PersistableString
 import com.android.onboarding.versions.OnboardingChanges
 import com.android.onboarding.versions.changes.DEFAULT_INTERRUPT_SUPPORT
 import com.google.errorprone.annotations.CanIgnoreReturnValue
-import java.lang.ref.WeakReference
 import java.time.Duration
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
+import javax.inject.Provider
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.properties.PropertyDelegateProvider
@@ -71,8 +71,6 @@ abstract class OnboardingTask<I, O, C : BaseOnboardingTaskContract<I, O>> :
 
   /** The contract implemented by this task. */
   abstract val contract: C
-
-  @Volatile @InternalOnboardingApi var contextRef: WeakReference<Context>? = null
 
   override fun toString(): String = "OnboardingTask(${identity()})"
 
@@ -113,15 +111,15 @@ abstract class OnboardingTask<I, O, C : BaseOnboardingTaskContract<I, O>> :
    */
   protected val context: Context
     get() =
-      checkNotNull(taskContext?.applicationContext ?: contextRef?.get()) {
-        "Context is not initialized!"
+      checkNotNull(taskContext?.applicationContext) {
+        "Context is not initialized! Was task initialised?"
       }
 
   /** Provided [OnboardingTaskManager] the implementations can use to launch other tasks. */
   protected val taskManager: OnboardingTaskManager
     get() =
       checkNotNull(taskContext?.onboardingTaskManager) {
-        "OnboardingTaskManager is not initialized!"
+        "OnboardingTaskManager is not initialized! Was task initialised?"
       }
 
   /** Has task's [onCreate] method been invoked. */
@@ -165,7 +163,6 @@ abstract class OnboardingTask<I, O, C : BaseOnboardingTaskContract<I, O>> :
    * This method will return task failure if called before [onCreate].
    */
   suspend fun execute(
-    context: Context,
     input: PersistableBundle,
     timeout: Duration? = contract.timeout,
   ): OnboardingTaskState<O> {
@@ -175,8 +172,7 @@ abstract class OnboardingTask<I, O, C : BaseOnboardingTaskContract<I, O>> :
         result = null,
       )
     }
-    contextRef = WeakReference(context)
-    return executeTask(context, input, timeout)
+    return executeTask(input, timeout)
   }
 
   /**
@@ -247,7 +243,7 @@ abstract class OnboardingTask<I, O, C : BaseOnboardingTaskContract<I, O>> :
   }
 
   @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
-  val metadataStore = OnboardingMetadataStore()
+  open val metadataStore = OnboardingMetadataStore()
 
   /** Report task success state. */
   protected fun success(result: O): OnboardingTaskState<O> =
@@ -296,15 +292,10 @@ abstract class OnboardingTask<I, O, C : BaseOnboardingTaskContract<I, O>> :
    */
   @InternalOnboardingApi
   protected open suspend fun executeTask(
-    context: Context,
     input: PersistableBundle,
     timeout: Duration?,
   ): OnboardingTaskState<O> =
-    runTaskForState(
-      context = context,
-      input = contract.inputDecoder.encode(input),
-      timeout = timeout,
-    )
+    runTaskForState(input = contract.inputDecoder.encode(input), timeout = timeout)
 
   /**
    * Runs an onboarding task.
@@ -312,7 +303,6 @@ abstract class OnboardingTask<I, O, C : BaseOnboardingTaskContract<I, O>> :
    * Note that all invocations of this method will report an [OnboardingTaskState] with
    * [UNKNOWN_NODE_ID][UNKNOWN_NODE_ID].
    *
-   * @param context the application context for the execution.
    * @param input The input arguments for the task.
    * @param timeout The timeout duration. If not specified, the timeout defined by the implementing
    *   contract will be used.
@@ -321,12 +311,10 @@ abstract class OnboardingTask<I, O, C : BaseOnboardingTaskContract<I, O>> :
    */
   @VisibleForTesting(otherwise = VisibleForTesting.PACKAGE_PRIVATE)
   suspend fun runTaskForState(
-    context: Context,
     input: I,
     timeout: Duration? = contract.timeout,
   ): OnboardingTaskState<O> {
     // Needed until we merge ContextAwareOnboardingTask into OnboardingTask.
-    contextRef = WeakReference(context)
     if (!contract.validate(input)) {
       return failure(
         errorMessage =
@@ -345,10 +333,10 @@ abstract class OnboardingTask<I, O, C : BaseOnboardingTaskContract<I, O>> :
     return startExecution(timeout) {
       if (taskContext?.forceAsync == true) {
         @Suppress("UNCHECKED_CAST") // We're using `as?`
-        (this as? SometimesSynchronousOnboardingTask<I, O, *>)?.runTaskAsync(context, input)
+        (this as? SometimesSynchronousOnboardingTask<I, O, *>)?.runTaskAsync(input)
       } else {
         null
-      } ?: runTask(context, input)
+      } ?: runTask(input)
     }
   }
 
@@ -416,11 +404,10 @@ abstract class OnboardingTask<I, O, C : BaseOnboardingTaskContract<I, O>> :
    * Abstract method to be implemented by child classes. Executes the onboarding task
    * asynchronously.
    *
-   * @param context the application context for the execution.
    * @param input The input arguments for the task.
    * @return The result of the onboarding task.
    */
-  protected abstract suspend fun runTask(context: Context, input: I): O
+  protected abstract suspend fun runTask(input: I): O
 
   /** See [updateMetadata]. */
   inline fun <reified T : OnboardingMetadata> updateMetadata(metadata: T) {
@@ -447,11 +434,11 @@ abstract class OnboardingTask<I, O, C : BaseOnboardingTaskContract<I, O>> :
     if (!isRunning) {
       Log.w(
         tag,
-        "Task ($this) can only update metadata when it is running. Ignoring update: ${metadata.toString(contextRef?.get())}",
+        "Task ($this) can only update metadata when it is running. Ignoring update: ${metadata.toString(context)}",
       )
       return
     }
-    Log.d(tag, "Task ($this) updating metadata: ${metadata.toString(contextRef?.get())}")
+    Log.d(tag, "Task ($this) updating metadata: ${metadata.toString(context)}")
 
     metadataStore.put(metadataType, metadata)
     taskContext?.taskStateManager?.setMetadata(this, metadataStore)
@@ -698,22 +685,13 @@ abstract class OnboardingTask<I, O, C : BaseOnboardingTaskContract<I, O>> :
 }
 
 /**
- * A variation of [OnboardingTask] which provides context at class level during execution.
- *
- * @see OnboardingTask
+ * A provider for onboarding task [T] which returns a new initialised instance of [T] on each
+ * [get]/[invoke] call.
  */
+fun interface OnboardingTaskInitialiser<T : OnboardingTask<*, *, *>> : Provider<T> {
+  /** @see get */
+  operator fun invoke(): T = get()
 
-@OptIn(InternalOnboardingApi::class)
-abstract class ContextAwareOnboardingTask<I, O, C : OnboardingTaskContract<I, O>> :
-  OnboardingTask<I, O, C>() {
-
-  /**
-   * [Context] free version of [runTask] which is always guaranteed to be invoked after [context]
-   * property is initialized.
-   *
-   * @see runTask
-   */
-  protected abstract suspend fun runTask(input: I): O
-
-  public override suspend fun runTask(context: Context, input: I): O = runTask(input)
+  /** Fetch a new initialised instance of [T]. */
+  override fun get(): T
 }

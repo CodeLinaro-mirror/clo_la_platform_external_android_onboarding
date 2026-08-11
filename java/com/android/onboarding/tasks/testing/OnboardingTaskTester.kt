@@ -51,7 +51,7 @@ class OnboardingTaskTester(private val binder: OnboardingTaskManagerServiceBinde
    */
   suspend fun <I, O> runTaskRaw(task: OnboardingTask<I, O, *>, input: I): OnboardingTaskState<O> {
     binder.initialiseTask(task)
-    return task.execute(binder.applicationContext, task.contract.inputEncoder.encode(input))
+    return task.execute(task.contract.inputEncoder.encode(input))
   }
 
   /**
