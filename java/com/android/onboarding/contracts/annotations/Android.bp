@@ -30,7 +30,7 @@ android_library {
     sdk_version: "system_current",
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",
-    min_sdk_version: "23",
+    min_sdk_version: "24",
     target_sdk_version: "37",
     optimize: {
         proguard_flags_files: [
@@ -55,7 +55,7 @@ android_library {
     sdk_version: "system_current",
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",
-    min_sdk_version: "23",
+    min_sdk_version: "24",
     target_sdk_version: "37",
     optimize: {
         proguard_flags_files: [
