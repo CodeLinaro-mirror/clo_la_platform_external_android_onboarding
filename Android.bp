@@ -105,7 +105,7 @@ android_library {
     sdk_version: "system_current",
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",
-    min_sdk_version: "24",
+    min_sdk_version: "23",
     target_sdk_version: "36",
 }
 
@@ -130,5 +130,5 @@ android_library {
     dont_merge_manifests: true,
     manifest: ":android_onboarding.AndroidManifest",
     min_sdk_version: "24",
-    target_sdk_version: "36",
+    target_sdk_version: "37",
 }

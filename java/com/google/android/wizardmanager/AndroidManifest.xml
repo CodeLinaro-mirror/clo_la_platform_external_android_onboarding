@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.google.android.wizardmanager">
+          package="com.google.android.wizardmanager">
 
-    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="37" />
+  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="37"/>
 
 </manifest>

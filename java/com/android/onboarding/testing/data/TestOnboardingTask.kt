@@ -2,7 +2,7 @@ package com.android.onboarding.testing.data
 
 import android.os.PersistableBundle
 import com.android.onboarding.contracts.annotations.InterruptReason
-import com.android.onboarding.tasks.ContextAwareOnboardingTask
+import com.android.onboarding.tasks.OnboardingTask
 import com.android.onboarding.tasks.OnboardingTaskContract
 import com.android.onboarding.utils.logging.OnboardingLog as Log
 import com.android.onboarding.utils.persistable.Persistable
@@ -21,8 +21,7 @@ import kotlinx.coroutines.coroutineScope
  */
 abstract class TestOnboardingTask<I : Persistable, O : Persistable>(
   override val contract: OnboardingTaskContract<I, O>
-) :
-  ContextAwareOnboardingTask<I, O, OnboardingTaskContract<I, O>>(), StrictTestOnboardingNode<I, O> {
+) : OnboardingTask<I, O, OnboardingTaskContract<I, O>>(), StrictTestOnboardingNode<I, O> {
   /** Current execution of the task. */
   protected var execution: Job? = null
     private set

@@ -59,7 +59,7 @@ android {
   lint { abortOnError = false }
   buildFeatures {}
   defaultConfig {
-    minSdk = 23
+    minSdk = 24
     consumerProguardFiles()
   }
   sourceSets.named<com.android.build.api.dsl.AndroidSourceSet>("main") {
@@ -127,6 +127,7 @@ dependencies {
   api(libs.androidx.lifecycle.lifecycle.common)
   api(libs.androidx.lifecycle.lifecycle.runtime.ktx)
   api(libs.com.google.errorprone.error.prone.annotations)
+  api(libs.javax.inject.javax.inject)
   api(libs.org.jetbrains.kotlinx.kotlinx.coroutines.core)
   kapt(
     project(

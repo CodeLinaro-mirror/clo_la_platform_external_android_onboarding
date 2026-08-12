@@ -1,6 +1,5 @@
 package com.android.onboarding.tasks.precalculation
 
-import android.content.Context
 import android.os.PersistableBundle
 import android.util.Log
 import com.android.onboarding.contracts.annotations.InterruptReason
@@ -27,10 +26,8 @@ abstract class PrecalculationTask<
   C : PrecalculationTaskContract,
   T : TypedPrecalculationTaskContract<C, O>,
 > : OnboardingTask<PersistableBundle, PrecalculatedData, C>() {
-  final override suspend fun runTask(
-    context: Context,
-    input: PersistableBundle,
-  ): PrecalculatedData = PrecalculatedData(runTaskWithExtras(context, input))
+  final override suspend fun runTask(input: PersistableBundle): PrecalculatedData =
+    PrecalculatedData(runTaskWithExtras(input))
 
   /**
    * Runs the precalculation task with the provided intent extras.
@@ -38,14 +35,12 @@ abstract class PrecalculationTask<
    * By default, this delegates to [runTask] and ignores the extras. Override this method if your
    * task requires access to the intent extras during its execution.
    *
-   * @param context The context used to execute the task.
    * @param intentExtras The intent extras provided when triggering the precalculation.
    * @return The precalculated data.
    */
-  open suspend fun runTaskWithExtras(context: Context, intentExtras: PersistableBundle): O =
-    runTask(context)
+  open suspend fun runTaskWithExtras(intentExtras: PersistableBundle): O = runTask()
 
-  abstract suspend fun runTask(context: Context): O
+  abstract suspend fun runTask(): O
 
   override suspend fun onInterrupt(reason: InterruptReason) {
     when (reason) {

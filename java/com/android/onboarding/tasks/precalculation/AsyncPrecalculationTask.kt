@@ -1,6 +1,5 @@
 package com.android.onboarding.tasks.precalculation
 
-import android.content.Context
 import android.os.PersistableBundle
 import com.android.onboarding.utils.persistable.Persistable
 import com.google.common.util.concurrent.ListenableFuture
@@ -23,25 +22,21 @@ abstract class AsyncPrecalculationTask<
   C : PrecalculationTaskContract,
   T : TypedPrecalculationTaskContract<C, O>,
 > : PrecalculationTask<O, C, T>() {
-  final override suspend fun runTaskWithExtras(
-    context: Context,
-    intentExtras: PersistableBundle,
-  ): O = runTaskAsync(context, intentExtras).await()
+  final override suspend fun runTaskWithExtras(intentExtras: PersistableBundle): O =
+    runTaskAsync(intentExtras).await()
 
-  final override suspend fun runTask(context: Context): O = runTaskAsync(context).await()
+  final override suspend fun runTask(): O = runTaskAsync().await()
 
   /**
    * Async flavour for [OnboardingTask.runTask][com.android.onboarding.tasks.OnboardingTask.runTask]
    * which does not use coroutines in its APIs meant to be used by java consumers only.
    */
-  protected open fun runTaskAsync(
-    context: Context,
-    intentExtras: PersistableBundle,
-  ): ListenableFuture<O> = runTaskAsync(context)
+  protected open fun runTaskAsync(intentExtras: PersistableBundle): ListenableFuture<O> =
+    runTaskAsync()
 
   /**
    * Async flavour for [OnboardingTask.runTask][com.android.onboarding.tasks.OnboardingTask.runTask]
    * which does not use coroutines in its APIs meant to be used by java consumers only.
    */
-  protected abstract fun runTaskAsync(context: Context): ListenableFuture<O>
+  protected abstract fun runTaskAsync(): ListenableFuture<O>
 }

@@ -74,6 +74,12 @@ import kotlinx.coroutines.supervisorScope
  *
  * Clients should use [OnboardingTaskManagerServiceBinder] instead.
  */
+/*
+ * This class is essentially deprecated and only serves to expose [OnboardingTaskServiceServer].
+ * Only legacy behaviour bugfixes should go to this class,
+ * all new features should be implemented in [OnboardingTaskServiceServer].
+ */
+// Once it's not experimental we will use @SubclassOptInRequired(InternalOnboardingApi::class)
 @OptIn(InternalOnboardingApi::class)
 abstract class DefaultOnboardingTaskManagerServiceBinder(
   component: ComponentRef,
@@ -834,7 +840,7 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
     Log.d(TAG, "executeTask#start[$token]")
     try {
       // Execute the task and await its completion.
-      val taskState = task.execute(context = applicationContext, input = input)
+      val taskState = task.execute(input = input)
       Log.d(TAG, "executeTask#end[$token] taskState=$taskState")
 
       // Update the tasksStates map with the actual task result after completion.
@@ -890,21 +896,7 @@ abstract class DefaultOnboardingTaskManagerServiceBinder(
     nodeRef: UniqueNodeRef? = null,
     forceAsync: Boolean = false,
   ) {
-    val ref =
-      nodeRef
-        ?: runCatching(task::asUniqueNodeRef)
-          .getOrDefault(UniqueNodeRef(node = task, nodeId = generateNodeId()))
-    task.onCreate(
-      OnboardingTask.OnboardingTaskContext(
-        applicationContext = applicationContext,
-        nodeRef = ref,
-        taskStateManager = taskStateManager,
-        coroutineContext = coroutineScope.coroutineContext,
-        onboardingChanges = onboardingChanges,
-        onboardingTaskManager = otm,
-        forceAsync = forceAsync,
-      )
-    )
+    server.initialiseTask(task = task, nodeRef = nodeRef, forceAsync = forceAsync)
   }
 
   /** Returns a previous instantiated task instance for [token], or null if there isn't one. */

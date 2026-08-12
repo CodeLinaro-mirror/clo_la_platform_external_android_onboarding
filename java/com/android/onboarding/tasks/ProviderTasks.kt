@@ -1,6 +1,5 @@
 package com.android.onboarding.tasks
 
-import android.content.Context
 import android.content.Intent
 import android.os.PersistableBundle
 import com.android.onboarding.contracts.OnboardingActivityApiContract
@@ -21,8 +20,7 @@ class DiagnosisProviderTask(component: ComponentRef, private val binderIdentityH
   ) {
 
   override suspend fun runTask(
-    context: Context,
-    input: DiagnosisProviderContract.Input,
+    input: DiagnosisProviderContract.Input
   ): DiagnosisProviderContract.Output {
     log.v("Collecting diagnostic information")
     input.delayFor?.let { duration ->
@@ -59,24 +57,21 @@ class PendingContractProviderTask(
   private val activities = activities.associateBy(NodeRef::asNodeRef)
   private val tasks = tasks.associateBy(NodeRef::asNodeRef)
 
-  private fun <I> OnboardingActivityApiContract<I, *>.prepareFromRaw(
-    context: Context,
-    input: Intent,
-  ) = prepare(context, extractArgument(input))
+  private fun <I> OnboardingActivityApiContract<I, *>.prepareFromRaw(input: Intent) =
+    prepare(context, extractArgument(input))
 
   private fun <I> OnboardingTaskContract<I, *>.prepareFromRaw(input: PersistableBundle) =
     prepare(inputDecoder.encode(input))
 
   override suspend fun runTask(
-    context: Context,
-    input: PendingContractProviderContract.Request,
+    input: PendingContractProviderContract.Request
   ): PendingContract.Erased<*> {
     Log.v(TAG, "Resolving PendingContract for ${input.identity()}")
     val ref = input.node.asNodeRef()
     val aContract = activities[ref]
     if (aContract != null) {
       return aContract
-        .prepareFromRaw(context, PersistableIntent.fromPersistableBundle(input.input).toIntent())
+        .prepareFromRaw(PersistableIntent.fromPersistableBundle(input.input).toIntent())
         .erase()
         .also { Log.d(TAG, "Provided PendingContract.Activity for $ref") }
     }
@@ -127,10 +122,7 @@ class ContractMetadataProviderTask(component: ComponentRef, nodes: Collection<Co
 
   private val nodes = nodes.distinct().associateBy(ContractMetadata::asNodeRef)
 
-  override suspend fun runTask(
-    context: Context,
-    input: Unit,
-  ): Map<NodeRef.Stable, ContractMetadata> {
+  override suspend fun runTask(input: Unit): Map<NodeRef.Stable, ContractMetadata> {
     Log.v("ContractMetadataProvider", "Providing contract metadata index: size=${nodes.size}")
     return nodes
   }

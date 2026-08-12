@@ -92,11 +92,7 @@ class OrchestratedTaskTester(
   ): OnboardingTaskState<OrchestratedResult<TaskOutputT>> {
     val erasedRelaunch = chainedContract.onResult(result)
 
-    return task.execute(
-      applicationContext,
-      erasedRelaunch.toPersistableBundle(),
-      timeout = Duration.ofDays(100),
-    )
+    return task.execute(erasedRelaunch.toPersistableBundle(), timeout = Duration.ofDays(100))
   }
 
   private suspend fun <
