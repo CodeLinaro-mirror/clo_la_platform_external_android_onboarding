@@ -61,10 +61,14 @@ const val AUTH_MANAGED = "com.google.android.gms/auth_managed"
 )
 const val SETUP_WIZARD = "com.google.android.setupwizard/setupwizard"
 
+@OnboardingComponent(name = "Settings", packageName = "com.android.settings", subName = "google")
+const val SETTINGS_GOOGLE = "com.android.settings/google"
+
 val COMPONENTS: Map<String, String> =
   mapOf(
     "AUTH_MANAGED" to AUTH_MANAGED,
     "MANAGED_PROVISIONING" to MANAGED_PROVISIONING,
     "SETUP_WIZARD" to SETUP_WIZARD,
+    "SETTINGS_GOOGLE" to SETTINGS_GOOGLE,
     "TEST_APP" to TEST_APP,
   )
