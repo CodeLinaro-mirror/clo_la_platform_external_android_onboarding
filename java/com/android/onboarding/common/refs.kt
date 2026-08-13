@@ -13,3 +13,6 @@ import com.android.onboarding.nodes.ComponentRef
 
 /** A [ComponentRef] of [MANAGED_PROVISIONING]. */
 @JvmField val MANAGED_PROVISIONING_REF = ComponentRef(MANAGED_PROVISIONING)
+
+/** A [ComponentRef] of [SETTINGS_GOOGLE]. */
+@JvmField val SETTINGS_GOOGLE_REF = ComponentRef(SETTINGS_GOOGLE)
