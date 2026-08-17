@@ -62,12 +62,14 @@ object Deserializers {
     private const val GROUPING_TYPE_KEY = "grouping_type"
     private const val ACTION_ID_KEY = "action_id"
     private const val CHILDREN_KEY = "children"
+    private const val REQUIREMENT_TYPE_KEY = "requirement_type"
 
     override fun fromPersistableBundle(
       persistableBundle: PersistableBundle
     ): com.google.android.wizardmanager.WizardActionDependency {
       val dependencyTypeValue = persistableBundle.getInt(DEPENDENCY_TYPE_KEY)
       val groupingTypeValue = persistableBundle.getInt(GROUPING_TYPE_KEY)
+      val requirementTypeValue = persistableBundle.getInt(REQUIREMENT_TYPE_KEY, 0)
       val groupingType =
         com.google.android.wizardmanager.WizardActionDependency.GroupingType.fromValue(
           groupingTypeValue
@@ -76,13 +78,21 @@ object Deserializers {
         com.google.android.wizardmanager.WizardActionDependency.DependencyType.fromValue(
           dependencyTypeValue
         )
+      val requirementType =
+        com.google.android.wizardmanager.WizardActionDependency.RequirementType.fromValue(
+          requirementTypeValue
+        )
       val actionId = persistableBundle.getString(ACTION_ID_KEY)
       val children =
         persistableBundle.getPersistableList(CHILDREN_KEY, WizardActionDependency) ?: emptyList()
 
       return when (groupingType) {
         com.google.android.wizardmanager.WizardActionDependency.GroupingType.ACTION ->
-          com.google.android.wizardmanager.WizardActionDependency.action(actionId!!, dependencyType)
+          com.google.android.wizardmanager.WizardActionDependency.action(
+            actionId!!,
+            dependencyType,
+            requirementType,
+          )
         com.google.android.wizardmanager.WizardActionDependency.GroupingType.ALL_OF ->
           com.google.android.wizardmanager.WizardActionDependency.allOf(
             children.filterNotNull(),
@@ -91,6 +101,11 @@ object Deserializers {
         com.google.android.wizardmanager.WizardActionDependency.GroupingType.ANY_OF ->
           com.google.android.wizardmanager.WizardActionDependency.anyOf(
             children.filterNotNull(),
+            dependencyType,
+          )
+        com.google.android.wizardmanager.WizardActionDependency.GroupingType.NOT ->
+          com.google.android.wizardmanager.WizardActionDependency.not(
+            children.filterNotNull().single(),
             dependencyType,
           )
       }
