@@ -21,9 +21,16 @@ private constructor(
   val groupingType: GroupingType,
   val actionId: String?,
   children: List<WizardActionDependency>,
+  val requirementType: RequirementType = RequirementType.COMPLETED,
 ) : Parcelable, Persistable, StableEquality {
 
   val children: List<WizardActionDependency> = children.toList()
+
+  init {
+    require(groupingType != GroupingType.NOT || this.children.size == 1) {
+      "NOT dependency group must contain exactly one child, got ${this.children.size}"
+    }
+  }
 
   /** The type of dependency. */
   enum class DependencyType(val value: Int) {
@@ -40,6 +47,23 @@ private constructor(
     }
   }
 
+  /** The requirement level for a dependency action. */
+  enum class RequirementType(val value: Int) {
+    /** The action must be completed. */
+    COMPLETED(0),
+    /** The action must be discovered in the graph. */
+    DISCOVERED(1);
+
+    companion object {
+      /** Returns the RequirementType corresponding to the given value. */
+      @JvmStatic
+      fun fromValue(value: Int): RequirementType {
+        return values().find { it.value == value }
+          ?: throw IllegalArgumentException("Unknown RequirementType value: $value")
+      }
+    }
+  }
+
   /** The way to group dependencies. */
   enum class GroupingType(val value: Int) {
     /** A single action that must be completed. */
@@ -47,7 +71,9 @@ private constructor(
     /** A group of dependencies, all of which must be satisfied. */
     ALL_OF(1),
     /** A group of dependencies, at least one of which must be satisfied. */
-    ANY_OF(2);
+    ANY_OF(2),
+    /** A dependency whose satisfaction logic is inverted. */
+    NOT(3);
 
     companion object {
       /** Returns the Type corresponding to the given value. */
@@ -60,17 +86,26 @@ private constructor(
   }
 
   /** Interface to check if an action is completed. */
-  fun interface CompletionChecker {
+  interface CompletionChecker {
     /** Returns true if the action with the given ID is completed. */
     fun isActionCompleted(actionId: String): Boolean
+
+    /** Returns true if the action with the given ID is discovered. */
+    fun isActionDiscovered(actionId: String): Boolean
   }
 
   /** Returns true if this dependency is satisfied according to the given completion checker. */
   fun isSatisfied(checker: CompletionChecker): Boolean {
     return when (groupingType) {
-      GroupingType.ACTION -> actionId != null && checker.isActionCompleted(actionId)
+      GroupingType.ACTION ->
+        actionId != null &&
+          when (requirementType) {
+            RequirementType.COMPLETED -> checker.isActionCompleted(actionId)
+            RequirementType.DISCOVERED -> checker.isActionDiscovered(actionId)
+          }
       GroupingType.ALL_OF -> children.all { it.isSatisfied(checker) }
       GroupingType.ANY_OF -> children.any { it.isSatisfied(checker) }
+      GroupingType.NOT -> !children.single().isSatisfied(checker)
     }
   }
 
@@ -81,6 +116,7 @@ private constructor(
     dest.writeInt(groupingType.value)
     dest.writeString(actionId)
     dest.writeTypedList(children)
+    dest.writeInt(requirementType.value)
   }
 
   override fun toPersistableBundle(): PersistableBundle {
@@ -93,6 +129,7 @@ private constructor(
     if (children.isNotEmpty()) {
       bundle.putPersistableList(CHILDREN_KEY, children)
     }
+    bundle.putInt(REQUIREMENT_TYPE_KEY, requirementType.value)
     return bundle
   }
 
@@ -103,15 +140,16 @@ private constructor(
     return type == that.type &&
       groupingType == that.groupingType &&
       actionId == that.actionId &&
-      children == that.children
+      children == that.children &&
+      requirementType == that.requirementType
   }
 
   override fun hashCode(): Int {
-    return Objects.hash(type, groupingType, actionId, children)
+    return Objects.hash(type, groupingType, actionId, children, requirementType)
   }
 
   override fun toString(): String {
-    return "WizardActionDependency{type=$type, groupingType=$groupingType, actionId='$actionId', children=$children}"
+    return "WizardActionDependency{type=$type, groupingType=$groupingType, actionId='$actionId', children=$children, requirementType=$requirementType}"
   }
 
   companion object {
@@ -119,6 +157,7 @@ private constructor(
     private const val GROUPING_TYPE_KEY = "grouping_type"
     private const val ACTION_ID_KEY = "action_id"
     private const val CHILDREN_KEY = "children"
+    private const val REQUIREMENT_TYPE_KEY = "requirement_type"
 
     /** Creates a dependency on a single action. */
     @JvmStatic
@@ -126,8 +165,15 @@ private constructor(
     fun action(
       actionId: String,
       type: DependencyType = DependencyType.EXECUTION,
+      requirementType: RequirementType = RequirementType.COMPLETED,
     ): WizardActionDependency {
-      return WizardActionDependency(type, GroupingType.ACTION, actionId, emptyList())
+      return WizardActionDependency(
+        type,
+        GroupingType.ACTION,
+        actionId,
+        emptyList(),
+        requirementType,
+      )
     }
 
     /** Creates an ALL_OF dependency group. */
@@ -150,6 +196,16 @@ private constructor(
       return WizardActionDependency(type, GroupingType.ANY_OF, null, children)
     }
 
+    /** Creates a NOT dependency group. */
+    @JvmStatic
+    @JvmOverloads
+    fun not(
+      child: WizardActionDependency,
+      type: DependencyType = DependencyType.EXECUTION,
+    ): WizardActionDependency {
+      return WizardActionDependency(type, GroupingType.NOT, null, listOf(child))
+    }
+
     @JvmField
     val CREATOR: Parcelable.Creator<WizardActionDependency> =
       object : Parcelable.Creator<WizardActionDependency> {
@@ -159,7 +215,15 @@ private constructor(
           val actionId = inParcel.readString()
           val children = mutableListOf<WizardActionDependency>()
           inParcel.readTypedList(children, CREATOR)
-          return WizardActionDependency(dependencyType, groupingType, actionId, children)
+          val requirementType = RequirementType.fromValue(inParcel.readInt())
+
+          return WizardActionDependency(
+            dependencyType,
+            groupingType,
+            actionId,
+            children,
+            requirementType,
+          )
         }
 
         override fun newArray(size: Int): Array<WizardActionDependency?> {
