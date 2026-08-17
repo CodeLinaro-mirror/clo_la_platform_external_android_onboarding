@@ -440,6 +440,19 @@ private constructor(
       }
     }
 
+    /**
+     * NOTE: This will result in a deadlock if the service binding is triggered from the main thread
+     * which is then blocked until task returns a result.
+     *
+     * This is due to [ServiceConnection.onServiceConnected] callback by default needing to execute
+     * on the main thread which then moves the rest of task execution flow to the background.
+     *
+     * This could be bypassed when binding on the same user by passing in an explicit background
+     * [java.util.concurrent.Executor] to [Context.bindService] (available from SDK >= 29) so that
+     * the callback is executed by that executor instead of main thread. However equivalent API is
+     * not available for cross-user binding and as such this strategy is invalid for cross-user
+     * scenario.
+     */
     private fun bindService(
       context: Context,
       intent: Intent,

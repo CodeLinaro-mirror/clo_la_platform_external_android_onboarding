@@ -542,6 +542,22 @@ const val ENABLE_MULTI_WORKER_IN_NEXT_ACTION_CONTROLLER = 450443584L
 const val ESIM_FALLBACK_SEPARATION = 475397409L
 
 /**
+ * This change enables implicit conversions of given `WizardAction.node` values to `NodeRefs`.
+ *
+ * This is an intermediate measure to allow us to flag "xml" changes before actually making them.
+ * The Expectation is that all implicit node refs will eventually become explicit in the wizard
+ * scripts once we're confident they work well.
+ */
+@ChangeId(
+  bugId = 410526497L,
+  owner = "petuska",
+  breaking = [],
+  tags = [NEXT],
+  changeRadius = ChangeRadius.MULTI_COMPONENT,
+)
+const val CHANGE_ID_IMPLICIT_WIZARD_ACTION_NODE_REFS = 410526497L
+
+/**
  * When enabled, this ignores the phenotype compliance date overrides and instead forces a recent
  * compliance date for all components.
  *
