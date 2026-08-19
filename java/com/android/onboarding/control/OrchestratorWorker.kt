@@ -877,6 +877,19 @@ class OrchestratorWorker<ResultT : Persistable, ContextT : Persistable>(
 
   sealed interface State<ContextT : Persistable, ResultT : Persistable> {
 
+    val contextOrNull: ContextT?
+      @Suppress("UNCHECKED_CAST")
+      get() =
+        when (this) {
+          is Available -> null
+          is CleaningUp<*, *> -> context as ContextT
+          is ExecutingTask<*, *> -> context as ContextT
+          is Failed<*, *> -> context as ContextT
+          is Succeeded<*, *> -> context as ContextT
+          is WaitingForActivityLaunch<*, *> -> context as ContextT
+          is WaitingForActivityResult<*, *> -> context as ContextT
+        }
+
     fun metadataOrNull(): WorkerMetadata? =
       when (this) {
         is Available -> null
