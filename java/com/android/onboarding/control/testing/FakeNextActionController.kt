@@ -103,10 +103,14 @@ class FakeNextActionController<ResultT, ContextT>(override val supportedWorkers:
 
   override fun nextAction(alreadyProcessedContexts: Set<ContextT>): NextAction.Local<ContextT>? {
     nextActionCallCount++
-    return if (_errorMap.isEmpty()) {
-      nextAction[0]
-    } else {
-      nextActionOnError[0]
+    val map =
+      if (_errorMap.isEmpty()) {
+        nextAction
+      } else {
+        nextActionOnError
+      }
+    return map.toSortedMap().values.filterNotNull().firstOrNull {
+      it.context !in alreadyProcessedContexts
     }
   }
 

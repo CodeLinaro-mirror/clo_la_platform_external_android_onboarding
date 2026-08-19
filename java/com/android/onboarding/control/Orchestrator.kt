@@ -22,6 +22,7 @@ import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CopyOnWriteArraySet
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.collections.set
 import kotlin.concurrent.withLock
@@ -50,7 +51,7 @@ import kotlinx.coroutines.launch
  */
 abstract class Orchestrator<ResultT : Persistable, ContextT>(
   protected val selfTriggeringManager: SelfTriggeringManager,
-  onboardingTaskManager: OnboardingTaskManager,
+  private val onboardingTaskManager: OnboardingTaskManager,
   private val onboardingChanges: OnboardingChanges,
   private val dispatcher: CoroutineContext,
   val resultDeserializer: PersistableDeserializer<ResultT>,
@@ -216,20 +217,23 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
   // worker to be lazy)
   @VisibleForTesting(VisibleForTesting.PROTECTED)
   val fixedWorkers by lazy {
-    (0 until nextActionController.supportedWorkers).map { workerId ->
-      OrchestratorWorker(
-          workerId,
-          onboardingTaskManager,
-          scope,
-          onboardingChanges,
-          dispatcher,
-          resultDeserializer,
-          contextDeserializer,
-          instantSource,
-        )
-        .apply { registerWorkerUpdateListener(this@Orchestrator::onWorkerUpdate) }
-    }
+    (0 until nextActionController.supportedWorkers).map { constructWorker() }
   }
+
+  private val nextWorkerId = AtomicInteger(0)
+
+  private fun constructWorker(): OrchestratorWorker<ResultT, ContextT> =
+    OrchestratorWorker(
+        nextWorkerId.getAndIncrement(),
+        onboardingTaskManager,
+        scope,
+        onboardingChanges,
+        dispatcher,
+        resultDeserializer,
+        contextDeserializer,
+        instantSource,
+      )
+      .apply { registerWorkerUpdateListener(this@Orchestrator::onWorkerUpdate) }
 
   val dynamicWorkers = CopyOnWriteArrayList<OrchestratorWorker<ResultT, ContextT>>()
 
@@ -402,7 +406,11 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
           return@let null
         }
         val priority = priorityConfig?.getPriority(worker.id) ?: 0
-        if (priority == -1) {
+        // We don't ever block a launch with maximum concurrency as the worker assignment is not
+        // fixed. This must be replaced by a component or contract based priority system.
+        if (
+          priority == -1 && !onboardingChanges.currentProcessSupportsChange(MAXIMUM_CONCURRENCY)
+        ) {
           null
         } else {
           Pair(worker, priority)
@@ -467,9 +475,10 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
         return when (val status = worker.onActivityResult(requestCode, resultCode, data)) {
           is ActivityResultStatus.Rejected -> continue
           is ActivityResultStatus.Accepted -> {
-
-            // worker to request time reservations.
-            if (worker.id == ESIM_WORKER_ID) {
+            if (
+              onboardingChanges.currentProcessSupportsChange(MAXIMUM_CONCURRENCY) ||
+                worker.id == ESIM_WORKER_ID
+            ) {
               reserveTimeForWorker(worker, status.currentTaskEstimatedDuration)
             }
             status
@@ -664,6 +673,24 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
     val callId = UUID.randomUUID().mostSignificantBits
     Log.d(TAG, "${Thread.currentThread().id} $callId executeNext()")
 
+    if (onboardingChanges.currentProcessSupportsChange(MAXIMUM_CONCURRENCY)) {
+      var nextAction =
+        nextActionController.nextAction(
+          workers.mapNotNull { it.state.contextOrNull }.toMutableSet()
+        )
+
+      while (nextAction != null) {
+        val worker = getAvailableWorker()
+        onNextAction(worker, nextAction)
+        nextAction =
+          nextActionController.nextAction(
+            workers.mapNotNull { it.state.contextOrNull }.toMutableSet()
+          )
+      }
+
+      return
+    }
+
     for ((index, worker) in workers.withIndex()) {
       if (worker.state !is OrchestratorWorker.State.Available) {
         Log.d(TAG, "worker $index is not available (${worker.state})")
@@ -679,6 +706,17 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
       onNextAction(worker, nextAction)
     }
     Log.d(TAG, "${Thread.currentThread().id} $callId /executeNext()")
+  }
+
+  private fun getAvailableWorker(): OrchestratorWorker<ResultT, ContextT> {
+    for (worker in dynamicWorkers) {
+      if (worker.state is OrchestratorWorker.State.Available) {
+        return worker
+      }
+    }
+    val newWorker = constructWorker()
+    dynamicWorkers.add(newWorker)
+    return newWorker
   }
 
   /**
