@@ -57,6 +57,7 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
   val resultDeserializer: PersistableDeserializer<ResultT>,
   val contextDeserializer: PersistableDeserializer<ContextT>,
   val instantSource: InstantSource,
+  open val maxConcurrentWorkers: Int = DEFAULT_MAX_CONCURRENT_WORKERS,
 ) where ContextT : Persistable, ContextT : StableEquality {
 
   //  instead of OrchestratorViewModel
@@ -237,6 +238,20 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
 
   val dynamicWorkers = CopyOnWriteArrayList<OrchestratorWorker<ResultT, ContextT>>()
 
+  /**
+   * The number of workers actively executing tasks or waiting for activity results.
+   *
+   * Workers in [OrchestratorWorker.State.WaitingForActivityLaunch] are intentionally excluded from
+   * this count so that pending UI launches do not block execution of other actions. This is to
+   * avoid lockup when all workers are waiting for activity launches which are not permitted due to
+   * the config.
+   */
+  val activeWorkerCount: Int
+    get() = workers.count {
+      it.state !is OrchestratorWorker.State.Available &&
+        it.state !is OrchestratorWorker.State.WaitingForActivityLaunch
+    }
+
   val workers: List<OrchestratorWorker<ResultT, ContextT>>
     get() =
       if (onboardingChanges.currentProcessSupportsChange(MAXIMUM_CONCURRENCY)) {
@@ -290,8 +305,15 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
         }
         is OrchestratorWorker.State.ExecutingTask<ContextT, *> ->
           updateMetadata(state.context, state.metadata)
-        is OrchestratorWorker.State.WaitingForActivityLaunch<ContextT, *> ->
+        is OrchestratorWorker.State.WaitingForActivityLaunch<ContextT, *> -> {
           updateMetadata(state.context, state.metadata)
+          if (onboardingChanges.currentProcessSupportsChange(MAXIMUM_CONCURRENCY)) {
+            // As WaitingForActivityLaunch removes the worker from the active worker count, there
+            // may
+            // be new actions which can be executed.
+            executeNextInsideLock()
+          }
+        }
         is OrchestratorWorker.State.WaitingForActivityResult<ContextT, *> ->
           updateMetadata(state.context, state.metadata)
         is OrchestratorWorker.State.Available -> {
@@ -667,45 +689,72 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
     }
   }
 
+  /**
+   * This is used to prevent concurrent executions of [executeNextInsideLock].
+   *
+   * If we are already executingNext then we will not run it again, and will instead return quickly
+   * and trust that the existing execution will process any pending work
+   */
+  private var isExecutingNext = false
+  private var hasPendingNextExecution = false
+
   private fun executeNextInsideLock() {
     check(lock.isHeldByCurrentThread)
     if (checkIsShutdown()) return
-    val callId = UUID.randomUUID().mostSignificantBits
-    Log.d(TAG, "${Thread.currentThread().id} $callId executeNext()")
-
-    if (onboardingChanges.currentProcessSupportsChange(MAXIMUM_CONCURRENCY)) {
-      var nextAction =
-        nextActionController.nextAction(
-          workers.mapNotNull { it.state.contextOrNull }.toMutableSet()
-        )
-
-      while (nextAction != null) {
-        val worker = getAvailableWorker()
-        onNextAction(worker, nextAction)
-        nextAction =
-          nextActionController.nextAction(
-            workers.mapNotNull { it.state.contextOrNull }.toMutableSet()
-          )
-      }
-
+    if (isExecutingNext) {
+      hasPendingNextExecution = true
       return
     }
+    isExecutingNext = true
+    try {
+      do {
+        hasPendingNextExecution = false
+        val callId = UUID.randomUUID().mostSignificantBits
+        Log.d(TAG, "${Thread.currentThread().id} $callId executeNext()")
 
-    for ((index, worker) in workers.withIndex()) {
-      if (worker.state !is OrchestratorWorker.State.Available) {
-        Log.d(TAG, "worker $index is not available (${worker.state})")
-        continue
-      }
-      val nextAction = nextActionController.nextAction(index)
+        if (onboardingChanges.currentProcessSupportsChange(MAXIMUM_CONCURRENCY)) {
+          var nextAction =
+            nextActionController.nextAction(
+              workers.mapNotNull { it.state.contextOrNull }.toMutableSet()
+            )
 
-      if (nextAction == null) {
-        Log.d(TAG, "no next action for worker $index")
-        continue
-      }
+          while (nextAction != null) {
+            if (nextAction.backgroundAction != null && activeWorkerCount >= maxConcurrentWorkers) {
+              Log.d(
+                TAG,
+                "Active worker count ($activeWorkerCount) reached or exceeded maxConcurrentWorkers ($maxConcurrentWorkers). Postponing background task dispatch.",
+              )
+              break
+            }
+            val worker = getAvailableWorker()
+            onNextAction(worker, nextAction)
+            nextAction =
+              nextActionController.nextAction(
+                workers.mapNotNull { it.state.contextOrNull }.toMutableSet()
+              )
+          }
+        } else {
+          for ((index, worker) in workers.withIndex()) {
+            if (worker.state !is OrchestratorWorker.State.Available) {
+              Log.d(TAG, "worker $index is not available (${worker.state})")
+              continue
+            }
+            val nextAction = nextActionController.nextAction(index)
 
-      onNextAction(worker, nextAction)
+            if (nextAction == null) {
+              Log.d(TAG, "no next action for worker $index")
+              continue
+            }
+
+            onNextAction(worker, nextAction)
+          }
+        }
+        Log.d(TAG, "${Thread.currentThread().id} $callId /executeNext()")
+      } while (hasPendingNextExecution)
+    } finally {
+      isExecutingNext = false
+      hasPendingNextExecution = false
     }
-    Log.d(TAG, "${Thread.currentThread().id} $callId /executeNext()")
   }
 
   private fun getAvailableWorker(): OrchestratorWorker<ResultT, ContextT> {
@@ -753,6 +802,7 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
 
   companion object {
     const val TAG = "Orchestrator"
+    const val DEFAULT_MAX_CONCURRENT_WORKERS = 8
     private const val ESIM_WORKER_ID = 4
   }
 
