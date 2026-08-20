@@ -33,6 +33,7 @@ import com.google.errorprone.annotations.CanIgnoreReturnValue
 import java.lang.ref.WeakReference
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import java.util.function.Supplier
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -441,17 +442,30 @@ private constructor(
     }
 
     /**
-     * NOTE: This will result in a deadlock if the service binding is triggered from the main thread
-     * which is then blocked until task returns a result.
+     * [Executor] used for same-user [Context.bindService] on Android Q+ (API 29+).
      *
-     * This is due to [ServiceConnection.onServiceConnected] callback by default needing to execute
-     * on the main thread which then moves the rest of task execution flow to the background.
+     * Uses [Executors.newCachedThreadPool] to deliver [ServiceConnection.onServiceConnected] on a
+     * background thread. This avoids main-thread [Looper] congestion, prevents blocking the main
+     * thread with the synchronous `service.version()` Binder IPC during client initialization, and
+     * allows `onServiceConnected` callbacks for different services to be processed concurrently.
+     * This also avoids deadlocks when task is run for result and then main thread gets blocked
+     * waiting for result.
+     */
+    private val bindingExecutor = Executors.newCachedThreadPool { runnable ->
+      Thread(runnable, "OnboardingTaskBinding")
+    }
+
+    /**
+     * Binds to a task service in the same user.
      *
-     * This could be bypassed when binding on the same user by passing in an explicit background
-     * [java.util.concurrent.Executor] to [Context.bindService] (available from SDK >= 29) so that
-     * the callback is executed by that executor instead of main thread. However equivalent API is
-     * not available for cross-user binding and as such this strategy is invalid for cross-user
-     * scenario.
+     * On Android Q+ (API 29+), this uses [bindingExecutor] to deliver [ServiceConnection] callbacks
+     * on a background thread, preventing main-thread [Looper] congestion from delaying the
+     * connection.
+     *
+     * NOTE: On pre-Q devices, or in cross-user binding ([bindServiceCrossUser]),
+     * [ServiceConnection] callbacks are still delivered on the main thread. If service binding is
+     * triggered from the main thread and the main thread is then blocked waiting for the task
+     * result, a deadlock can occur.
      */
     private fun bindService(
       context: Context,
@@ -460,7 +474,11 @@ private constructor(
     ): Boolean {
       try {
         Log.d(TAG, "Binding service: $intent")
-        return context.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+          context.bindService(intent, Context.BIND_AUTO_CREATE, bindingExecutor, connection)
+        } else {
+          context.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+        }
       } catch (e: Exception) {
         Log.w(TAG, "Failed to bind service: $intent", e)
         return false
