@@ -17,6 +17,7 @@ android_library {
     ],
     static_libs: [
         "android_onboarding.compatibility",
+        "android_onboarding.config",
         "android_onboarding.contracts",
         "android_onboarding.contracts.annotations",
         "android_onboarding.control",

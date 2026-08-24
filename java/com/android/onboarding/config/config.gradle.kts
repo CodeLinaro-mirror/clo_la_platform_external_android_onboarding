@@ -95,6 +95,7 @@ android {
 }
 
 dependencies {
+  api(project(":java:com:android:onboarding:config:foregroundpriority:config.foregroundpriority"))
   api(
     project(
       ":java:com:android:onboarding:config:workerforegroundpriority:config.workerforegroundpriority"

@@ -1,5 +1,6 @@
 package com.android.onboarding.control
 
+import com.android.onboarding.config.OnboardingConfig
 import com.android.onboarding.utils.persistable.Persistable
 import com.google.errorprone.annotations.CanIgnoreReturnValue
 
@@ -129,14 +130,17 @@ interface NextActionController<ResultT, ContextT : Persistable> {
    * The default foreground priority for all workers unless customised by the [NextActionController]
    * is 1.
    */
-
+  @Deprecated("Use getForegroundPriority with context and config instead.")
   fun getForegroundPriority(worker: Int): Int? = 1
 
   /**
-   * Determines whether the given [context] is permitted to launch UI screens.
+   * Returns the foreground priority rank for displaying UI from this [context].
    *
-   * By default, all contexts are permitted to launch UI. This value is not stable and should be
-   * called again whenever a decision is being taken as to what to show in the foreground.
+   * A value of null indicates that this context is not permitted to show UI in the foreground. When
+   * multiple workers are ready to show UI, the candidate with the highest rank is chosen.
+   *
+   * If this is not overridden, the default priority is 1 (which means that all actions are
+   * permitted to show UI in the foreground).
    */
-  fun canLaunchUi(context: ContextT): Boolean = true
+  fun getForegroundPriority(context: ContextT, config: OnboardingConfig? = null): Int? = 1
 }

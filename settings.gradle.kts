@@ -72,6 +72,13 @@ project(":java:com:android:onboarding:config").apply {
   buildFileName = "config.gradle.kts"
 }
 
+include(":java:com:android:onboarding:config:foregroundpriority:config.foregroundpriority")
+
+project(":java:com:android:onboarding:config:foregroundpriority:config.foregroundpriority").apply {
+  projectDir = file("java/com/android/onboarding/config/foregroundpriority")
+  buildFileName = "foregroundpriority.gradle.kts"
+}
+
 include(
   ":java:com:android:onboarding:config:workerforegroundpriority:config.workerforegroundpriority"
 )

@@ -398,7 +398,6 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
    */
   private fun getTopPriorityWorkerWithPendingActivity(): OrchestratorWorker<ResultT, ContextT>? {
     check(lock.isHeldByCurrentThread)
-
     val reserved = getReservedWorker()
     val candidateWorkers =
       if (reserved != null) {
@@ -415,7 +414,8 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
         workers
       }
 
-    val priorityConfig = getConfigForWorker(0)?.workerForegroundPriorityConfig
+    val currentConfig = getConfigForWorker(0)
+    val priorityConfig = currentConfig?.workerForegroundPriorityConfig
 
     Log.d(
       TAG,
@@ -423,16 +423,23 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
     )
     val candidates = candidateWorkers.mapNotNull { worker ->
       worker.peekPendingActivityLaunch()?.let {
-        val state = worker.state as? OrchestratorWorker.State.WaitingForActivityLaunch<ContextT, *>
-        if (state != null && !nextActionController.canLaunchUi(state.context)) {
-          return@let null
-        }
-        val priority = priorityConfig?.getPriority(worker.id) ?: 0
-        // We don't ever block a launch with maximum concurrency as the worker assignment is not
-        // fixed. This must be replaced by a component or contract based priority system.
-        if (
-          priority == -1 && !onboardingChanges.currentProcessSupportsChange(MAXIMUM_CONCURRENCY)
-        ) {
+        val state =
+          worker.state as? OrchestratorWorker.State.WaitingForActivityLaunch<ContextT, *>
+            ?: return@let null
+
+        val contextPriority =
+          nextActionController.getForegroundPriority(state.context, currentConfig)
+            ?: return@let null
+
+        val priority =
+          if (onboardingChanges.currentProcessSupportsChange(MAXIMUM_CONCURRENCY)) {
+            contextPriority
+          } else {
+            val legacy = priorityConfig?.getPriority(worker.id) ?: 0
+            if (legacy == -1) null else legacy
+          }
+
+        if (priority == null) {
           null
         } else {
           Pair(worker, priority)
