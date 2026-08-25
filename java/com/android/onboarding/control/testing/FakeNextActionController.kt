@@ -96,6 +96,11 @@ class FakeNextActionController<ResultT, ContextT>(override val supportedWorkers:
       1
     }
 
+  /** The value to be returned by [getActiveConfig]. */
+  var activeConfigToReturn: OnboardingConfig? = null
+
+  override fun getActiveConfig(): OnboardingConfig? = activeConfigToReturn
+
   override fun nextAction(worker: Int): NextAction.Local<ContextT>? {
     nextActionCallCount++
     if (worker >= supportedWorkers) return null

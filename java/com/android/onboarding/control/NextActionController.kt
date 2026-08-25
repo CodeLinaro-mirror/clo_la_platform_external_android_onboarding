@@ -143,4 +143,7 @@ interface NextActionController<ResultT, ContextT : Persistable> {
    * permitted to show UI in the foreground).
    */
   fun getForegroundPriority(context: ContextT, config: OnboardingConfig? = null): Int? = 1
+
+  /** Returns the active [OnboardingConfig], or null if not available. */
+  fun getActiveConfig(): OnboardingConfig? = null
 }
