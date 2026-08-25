@@ -1,0 +1,33 @@
+// Generated file - DO NOT EDIT!
+package {
+    default_applicable_licenses: ["Android-Apache-2.0"],
+}
+
+android_library {
+    name: "android_onboarding.config.foregroundpriority",
+    visibility: [
+        "//visibility:public",
+    ],
+    srcs: [
+        "ForegroundPriority.kt",
+        "ForegroundPriorityConfig.kt",
+    ],
+    static_libs: [
+        "android_onboarding.compatibility",
+        "android_onboarding.nodes.ref",
+        "android_onboarding.utils.equality",
+        "android_onboarding.utils.persistable",
+        "androidx.annotation_annotation",
+        "androidx.core_core",
+        "kotlin-parcelize-runtime",
+    ],
+    kotlin_plugins: [
+        "kotlin-parcelize-compiler-plugin",
+    ],
+    test_only: false,
+    sdk_version: "system_current",
+    dont_merge_manifests: true,
+    manifest: ":android_onboarding.AndroidManifest",
+    min_sdk_version: "24",
+    target_sdk_version: "37",
+}

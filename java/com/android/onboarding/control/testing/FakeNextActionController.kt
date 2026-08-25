@@ -1,6 +1,7 @@
 package com.android.onboarding.control.testing
 
 import android.util.Log
+import com.android.onboarding.config.OnboardingConfig
 import com.android.onboarding.control.NextAction
 import com.android.onboarding.control.NextActionController
 import com.android.onboarding.control.OrchestrationError
@@ -82,13 +83,18 @@ class FakeNextActionController<ResultT, ContextT>(override val supportedWorkers:
     }
 
   /**
-   * Map to determine if a context can launch UI. If a context is not in the map, defaults to true.
+   * The value to be returned by [getForegroundPriority] for the given context.
+   *
+   * This defaults to 1 for any context not overridden.
    */
-  val canLaunchUiForContext: MutableMap<ContextT, Boolean> = mutableMapOf()
+  val foregroundPriorityForContext: MutableMap<ContextT, Int?> = mutableMapOf()
 
-  override fun canLaunchUi(context: ContextT): Boolean {
-    return canLaunchUiForContext[context] ?: true
-  }
+  override fun getForegroundPriority(context: ContextT, config: OnboardingConfig?): Int? =
+    if (foregroundPriorityForContext.containsKey(context)) {
+      foregroundPriorityForContext[context]
+    } else {
+      1
+    }
 
   override fun nextAction(worker: Int): NextAction.Local<ContextT>? {
     nextActionCallCount++

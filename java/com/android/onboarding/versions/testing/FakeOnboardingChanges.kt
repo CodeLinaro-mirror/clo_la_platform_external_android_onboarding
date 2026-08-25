@@ -24,7 +24,6 @@ import java.lang.UnsupportedOperationException
 @OptIn(InternalOnboardingApi::class)
 @SuppressLint("NewApi") // We don't use any system APIs from <24
 class FakeOnboardingChanges(private val component: ComponentRef) : MutableOnboardingChanges {
-  @Deprecated("Use ComponentRef variant.")
   constructor(component: String) : this(ComponentRef(component))
 
   /**

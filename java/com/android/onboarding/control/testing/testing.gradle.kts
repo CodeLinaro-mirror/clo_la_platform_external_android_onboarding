@@ -102,6 +102,7 @@ android {
 
 dependencies {
   api(project(":java:com:android:onboarding:compatibility"))
+  api(project(":java:com:android:onboarding:config"))
   api(project(":java:com:android:onboarding:contracts"))
   api(project(":java:com:android:onboarding:contracts:annotations:contracts.annotations"))
   api(project(":java:com:android:onboarding:control"))
