@@ -17,6 +17,7 @@ import com.android.onboarding.utils.persistable.getPersistableMap
 import com.android.onboarding.utils.persistable.putPersistableMap
 import com.android.onboarding.versions.OnboardingChanges
 import com.android.onboarding.versions.changes.MAXIMUM_CONCURRENCY
+import com.android.onboarding.versions.changes.PRIMARY_CONFIG
 import com.google.errorprone.annotations.CanIgnoreReturnValue
 import java.time.Instant
 import java.util.UUID
@@ -414,12 +415,17 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
         workers
       }
 
-    val currentConfig = getConfigForWorker(0)
+    val currentConfig =
+      if (onboardingChanges.currentProcessSupportsChange(PRIMARY_CONFIG)) {
+        getActiveConfig()
+      } else {
+        getConfigForWorker(0)
+      }
     val priorityConfig = currentConfig?.workerForegroundPriorityConfig
 
     Log.d(
       TAG,
-      "Current worker 0 foreground priority config : $priorityConfig while determining top priority worker.",
+      "Current foreground priority config : $priorityConfig while determining top priority worker.",
     )
     val candidates = candidateWorkers.mapNotNull { worker ->
       worker.peekPendingActivityLaunch()?.let {
@@ -669,6 +675,7 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
   }
 
   /** Returns the current [OnboardingConfig] for the given [workerId], or null if not available. */
+  @Deprecated("Use getActiveConfig instead.")
   fun getConfigForWorker(workerId: Int): OnboardingConfig? {
     lock {
       if (checkIsShutdown()) return null
@@ -676,12 +683,20 @@ abstract class Orchestrator<ResultT : Persistable, ContextT>(
     }
   }
 
+  /** Returns the currently active [OnboardingConfig]. */
+  fun getActiveConfig(): OnboardingConfig? {
+    if (onboardingChanges.currentProcessSupportsChange(PRIMARY_CONFIG)) {
+      return lock { nextActionController.getActiveConfig() }
+    }
+    return currentOnboardingConfig
+  }
+
   /**
    * Returns the current contract for a waiting screen. For example:
    * "com.package.OnboardingWaitingScreenContract". Returns null if not available.
    */
   fun getWaitingScreen(): String? =
-    currentOnboardingConfig?.waitingScreenConfig?.contract?.substringAfter(delimiter = "contract:")
+    getActiveConfig()?.waitingScreenConfig?.contract?.substringAfter(delimiter = "contract:")
 
   /**
    * Evaluates all available workers to see if any new actions can be started.

@@ -619,6 +619,15 @@ const val ELIMINATE_GOOGLE_SERVICES_LOADING_SCREEN = 408436303L
 const val MAXIMUM_CONCURRENCY = 518761783L
 
 @ChangeId(
+  bugId = 545998031L,
+  owner = "scottjonathan",
+  breaking = [],
+  changeRadius = ChangeRadius.SINGLE_COMPONENT,
+  tags = [P12_EVT, NEXT],
+)
+const val PRIMARY_CONFIG = 545998031L
+
+@ChangeId(
   bugId = 517719182L,
   owner = "hanksheng",
   breaking = [],
