@@ -207,6 +207,8 @@ public class WizardScript
       }
     }
 
+    String primaryActionId = currentAction.getBranches().getPrimaryActionId(resultCode);
+
     ImmutableList<WizardAction> nextActions =
         nextActionIds.stream()
             .map(
@@ -226,6 +228,9 @@ public class WizardScript
                             + actionId
                             + " nextAction="
                             + nextAction);
+                  }
+                  if (nextAction != null && Objects.equals(actionId, primaryActionId)) {
+                    nextAction = nextAction.toBuilder().primary(true).build();
                   }
                   return nextAction;
                 })
