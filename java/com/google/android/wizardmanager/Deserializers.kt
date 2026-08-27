@@ -14,11 +14,14 @@ import com.google.android.wizardmanager.WizardAction.IF_FLOW_KEY
 import com.google.android.wizardmanager.WizardAction.IF_LIFECYCLE_KEY
 import com.google.android.wizardmanager.WizardAction.INDEX_KEY
 import com.google.android.wizardmanager.WizardAction.NODE_KEY
+import com.google.android.wizardmanager.WizardAction.PRIMARY_KEY
 import com.google.android.wizardmanager.WizardAction.SCRIPT_URI_KEY
 import com.google.android.wizardmanager.WizardAction.UI_DEPENDENCY_TREE_KEY
 import com.google.android.wizardmanager.WizardAction.URI_KEY
 import com.google.android.wizardmanager.WizardBranchArray.DEFAULT_ACTION_ID_KEY
+import com.google.android.wizardmanager.WizardBranchArray.DEFAULT_PRIMARY_ACTION_ID_KEY
 import com.google.android.wizardmanager.WizardBranchArray.MAP_KEY
+import com.google.android.wizardmanager.WizardBranchArray.PRIMARY_MAP_KEY
 import com.google.android.wizardmanager.WizardScript.ACTION_LIST_KEY
 import com.google.android.wizardmanager.WizardScript.CONFIG_KEY as WIZARD_SCRIPT_CONFIG_KEY
 import com.google.android.wizardmanager.WizardScript.FIRST_ACTION_INDEX_KEY
@@ -52,6 +55,7 @@ object Deserializers {
           persistableBundle.getPersistable(UI_DEPENDENCY_TREE_KEY, WizardActionDependency)
         )
         .config(persistableBundle.getPersistable(CONFIG_KEY, OnboardingConfig))
+        .primary(persistableBundle.getBoolean(PRIMARY_KEY, false))
         .build()
     }
   }
@@ -135,9 +139,16 @@ object Deserializers {
     ): com.google.android.wizardmanager.WizardBranchArray =
       WizardBranchArray().also {
         it.defaultActionId = persistableBundle.getString(DEFAULT_ACTION_ID_KEY)
+        it.defaultPrimaryActionId = persistableBundle.getString(DEFAULT_PRIMARY_ACTION_ID_KEY)
         val map = persistableBundle.getPersistableBundle(MAP_KEY) ?: error("Missing map")
         for (k in map.keySet()) {
           it.put(Integer.valueOf(k), map.getString(k))
+        }
+        val primaryMap = persistableBundle.getPersistableBundle(PRIMARY_MAP_KEY)
+        if (primaryMap != null) {
+          for (k in primaryMap.keySet()) {
+            it.putPrimaryActionId(Integer.valueOf(k), primaryMap.getString(k))
+          }
         }
       }
   }
